@@ -2,6 +2,8 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#003893">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
 <title>FD Manager Nepal – मुद्दती निक्षेप</title>
 <style>
@@ -81,11 +83,18 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-size:11px
 .sd .kpi{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sd .card{margin-top:12px}.sd .card>b{display:block;margin-bottom:4px}
 @media(prefers-reduced-motion:reduce){.sd,.sdBk{transition:none}}
 @media(max-width:640px){.stats,.grid,.res,.kv,.sd .kpi,.grid3{grid-template-columns:1fr}.hero{padding:16px}.card{padding:14px}.tabs button{padding:8px 4px;font-size:13px}.cols{height:120px}}
-</style><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script></head>
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:130;padding:20px}
+.dlgBox{background:var(--card,#fff);color:var(--ink,#111);border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.dlgBox p{margin:0 0 16px;font-size:15px;line-height:1.45}
+.dlgBtns{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.dlgBtns button{border:0;border-radius:10px;padding:10px 16px;font:600 14px inherit;cursor:pointer;background:#e7e3db;color:#1d2433}
+.dlgBtns button[data-a="1"]{background:#003893;color:#fff}
+.note.warn{background:#fff4e5;border-left:3px solid #e08b00;padding:8px 10px;border-radius:8px}
+</style><script src="vendor/jspdf.umd.min.js" defer></script><script src="vendor/xlsx.full.min.js" defer></script></head>
 <body><div class="wrap">
 <a class="bk" href="index.html">← All tools</a>
 <div class="hero">
-  <div class="row"><h1>🏦 FD Manager <small>· मुद्दती निक्षेप</small></h1><div style="display:flex;gap:6px"><div class="dm"><button data-dm="BS">BS</button><button data-dm="AD">AD</button></div><div class="lg"><button data-lg="en">EN</button><button data-lg="ne">ने</button></div></div></div>
+  <div class="row"><h1>🏦 FD Manager <small>· मुद्दती निक्षेप</small></h1><div style="display:flex;gap:6px"><div class="dm"><button type="button" data-dm="BS">BS</button><button type="button" data-dm="AD">AD</button></div><div class="lg"><button type="button" data-lg="en">EN</button><button type="button" data-lg="ne">ने</button></div></div></div>
   <div class="big" id="hTot">रू 0.00</div><small>Total principal invested</small>
   <div class="stats">
     <div><b id="hInt">–</b><span>Net interest (after TDS)</span></div>
@@ -95,61 +104,120 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-size:11px
   <div class="next hide" id="hNext"></div>
 </div>
 
-<div class="prof"><select id="pSel"></select><input id="pName" class="hide" placeholder="Profile name, then Enter"><button class="btn ghost" id="pRen">✎</button><button class="btn ghost" id="pAdd">＋ Profile</button><button class="btn ghost hide" id="pDel">Delete</button></div>
+<div class="prof"><select id="pSel" aria-label="Profile"></select><input id="pName" class="hide" placeholder="Profile name, then Enter" aria-label="Profile name, then Enter"><button type="button" class="btn ghost" id="pRen">✎</button><button type="button" class="btn ghost" id="pAdd">＋ Profile</button><button type="button" class="btn ghost hide" id="pDel">Delete</button></div>
 <div id="alerts"></div>
-<div class="tabs"><button class="on" data-t="list">My FDs</button><button data-t="mat">Matured</button><button data-t="ins">Insights</button><button data-t="add">Add / Calculate</button><button data-t="set">Settings</button></div>
+<div class="tabs"><button type="button" class="on" data-t="list">My FDs</button><button type="button" data-t="mat">Matured</button><button type="button" data-t="ins">Insights</button><button type="button" data-t="add">Add / Calculate</button><button type="button" data-t="set">Settings</button></div>
 
-<div id="listWrap"><div class="tools"><button class="btn ghost" id="exJ">⬇ Export JSON</button><button class="btn ghost" id="exX">⬇ Export Excel</button><button class="btn ghost" id="imp">⬆ Import JSON / Excel</button><button class="btn ghost" id="shAll">📤 Share summary</button><button class="btn ghost" id="pdf">📄 PDF report</button><button class="btn ghost" id="rep">📊 Reports</button><button class="btn ghost" id="dedup">🧹 Remove duplicates</button><button class="btn ghost" id="bulk">🧮 Bulk edit</button><button class="btn ghost" id="clr">Clear all</button></div><input type="file" id="file" accept=".json,.xlsx,.xls,.csv" class="hide"><div class="note" id="msg" style="margin:0 0 12px"></div><div id="bk"></div><div id="fbar" class="hide" style="margin-bottom:12px"><div style="display:flex;gap:8px"><input id="q" placeholder="Search bank, holder, tag, amount…" style="flex:1;min-width:0"><select id="srt" style="width:auto;flex:0 0 auto;padding:8px 10px"><option value="end">Maturity</option><option value="P">Principal</option><option value="bank">Bank A–Z</option><option value="new">Recently added</option></select></div><div class="chips" id="chips"></div></div><div id="rem"></div><div id="list"></div></div>
+<div id="listWrap"><div class="tools"><button type="button" class="btn ghost" id="exJ">⬇ Export JSON</button><button type="button" class="btn ghost" id="exX">⬇ Export Excel</button><button type="button" class="btn ghost" id="imp">⬆ Import JSON / Excel</button><button type="button" class="btn ghost" id="shAll">📤 Share summary</button><button type="button" class="btn ghost" id="pdf">📄 PDF report</button><button type="button" class="btn ghost" id="rep">📊 Reports</button><button type="button" class="btn ghost" id="dedup">🧹 Remove duplicates</button><button type="button" class="btn ghost" id="bulk">🧮 Bulk edit</button><button type="button" class="btn ghost" id="clr">Clear all</button></div><input type="file" id="file" accept=".json,.xlsx,.xls,.csv" class="hide" aria-label="Import JSON or Excel file"><div class="note" id="msg" style="margin:0 0 12px"></div><div id="bk"></div><div id="fbar" class="hide" style="margin-bottom:12px"><div style="display:flex;gap:8px"><input id="q" placeholder="Search bank, holder, tag, amount…" style="flex:1;min-width:0" aria-label="Search bank, holder, tag, amount…"><select id="srt" style="width:auto;flex:0 0 auto;padding:8px 10px" aria-label="Sort order"><option value="end">Maturity</option><option value="P">Principal</option><option value="bank">Bank A–Z</option><option value="new">Recently added</option></select></div><div class="chips" id="chips"></div></div><div id="rem"></div><div id="list"></div></div>
 
-<div id="matWrap" class="hide"><div class="tools"><button class="btn ghost" id="exMat">🗂️ Matured register (.txt)</button></div><div class="note" id="matMsg" style="margin:0 0 12px">Completed FD history for audit — matured, closed early and renewed records.</div><div id="matList"></div></div>
-<div id="insights" class="hide"></div><div id="settings" class="hide"></div><div id="modal" class="modal hide"></div><div id="add" class="hide"><div class="editing hide" id="eb"></div><div id="quick"></div><div id="tplBar"></div>
+<div id="matWrap" class="hide"><div class="tools"><button type="button" class="btn ghost" id="exMat">🗂️ Matured register (.txt)</button></div><div class="note" id="matMsg" style="margin:0 0 12px">Completed FD history for audit — matured, closed early and renewed records.</div><div id="matList"></div></div>
+<div id="insights" class="hide"></div><div id="settings" class="hide"></div><div id="modal" class="modal hide" role="dialog" aria-modal="true" aria-label="Details"></div><div id="add" class="hide"><div class="editing hide" id="eb"></div><div id="quick"></div><div id="tplBar"></div>
  <div class="card"><div class="grid">
-  <div><label>Bank / Institution</label><input id="bank" list="banks" autocomplete="off" placeholder="e.g. Nabil Bank"><datalist id="banks"></datalist></div>
-  <div><label>Label / Holder</label><input id="holder" placeholder="e.g. Personal"></div>
-  <div><label>Principal (रू)</label><input id="P" type="number" inputmode="decimal" value="500000"></div>
-  <div><label>Interest rate (% p.a.)</label><input id="r" type="number" inputmode="decimal" step="0.01" value="9"></div>
-  <div class="full chips" style="margin:-2px 0 0"><span class="chip" data-amt="100000">1L</span><span class="chip" data-amt="500000">5L</span><span class="chip" data-amt="1000000">10L</span><span class="chip" data-amt="2500000">25L</span><span class="chip" data-amt="5000000">50L</span><span class="chip" data-amt="10000000">1Cr</span></div><div><label>Term (BS months)</label><input id="term" type="number" inputmode="numeric" value="12"></div>
-  <div><label>Unit</label><select id="unit"><option value="1">Months</option><option value="12">Years</option></select></div>
-  <div class="full chips" style="margin:-2px 0 0"><span class="chip" data-trm="6">6M</span><span class="chip" data-trm="12">1Y</span><span class="chip" data-trm="13">13M</span><span class="chip" data-trm="24">2Y</span><span class="chip" data-trm="36">3Y</span><span class="chip" data-trm="60">5Y</span></div><div class="full"><label>Tag / category</label><input id="tag" list="tags" placeholder="e.g. Retirement, Education"><datalist id="tags"></datalist></div><div class="full"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="rmd" checked style="width:auto"><span>Remind me before maturity (30 / 15 / 10 days)</span></label></div><div class="full"><label>Start date</label><div class="seg" style="margin-bottom:8px"><label><input type="radio" name="dsys" value="BS" checked><span>BS · बि.सं.</span></label><label><input type="radio" name="dsys" value="AD"><span>AD</span></label></div><div id="bsIn" class="grid3"><select id="bY"></select><select id="bM"></select><select id="bD"></select></div><input id="start" type="date" class="hide"><div class="note" id="conv" style="margin-top:6px"></div></div>
-  <div><label>TDS on interest (%)</label><input id="tds" type="number" inputmode="decimal" step="0.1" value="5"></div><div><label>Maturity date (calculated)</label><input id="matOut" readonly></div>
-  <div class="full"><label>Interest basis</label><div class="seg"><label><input type="radio" name="basis" value="bs" checked><span>BS months · actual days ÷ 365</span></label><label><input type="radio" name="basis" value="simple"><span>Simple · months ÷ 12</span></label></div></div>
+  <div><label for="bank">Bank / Institution</label><input id="bank" list="banks" autocomplete="off" placeholder="e.g. Nabil Bank" aria-label="Bank / Institution"><datalist id="banks"></datalist></div>
+  <div><label for="holder">Label / Holder</label><input id="holder" placeholder="e.g. Personal" aria-label="Label / Holder"></div>
+  <div><label for="P">Principal (रू)</label><input id="P" type="number" inputmode="decimal" value="500000" aria-label="Principal (रू)"></div>
+  <div><label for="r">Interest rate (% p.a.)</label><input id="r" type="number" inputmode="decimal" step="0.01" value="9" aria-label="Interest rate (% p.a.)"></div>
+  <div class="full chips" style="margin:-2px 0 0"><span class="chip" data-amt="100000">1L</span><span class="chip" data-amt="500000">5L</span><span class="chip" data-amt="1000000">10L</span><span class="chip" data-amt="2500000">25L</span><span class="chip" data-amt="5000000">50L</span><span class="chip" data-amt="10000000">1Cr</span></div><div><label for="term">Term (BS months)</label><input id="term" type="number" inputmode="numeric" value="12" aria-label="Term (BS months)"></div>
+  <div><label for="unit">Unit</label><select id="unit" aria-label="Unit"><option value="1">Months</option><option value="12">Years</option></select></div>
+  <div class="full chips" style="margin:-2px 0 0"><span class="chip" data-trm="6">6M</span><span class="chip" data-trm="12">1Y</span><span class="chip" data-trm="13">13M</span><span class="chip" data-trm="24">2Y</span><span class="chip" data-trm="36">3Y</span><span class="chip" data-trm="60">5Y</span></div><div class="full"><label for="tag">Tag / category</label><input id="tag" list="tags" placeholder="e.g. Retirement, Education" aria-label="Tag / category"><datalist id="tags"></datalist></div><div class="full"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="rmd" checked style="width:auto" aria-label="rmd"><span>Remind me before maturity (30 / 15 / 10 days)</span></label></div><div class="full"><label>Start date</label><div class="seg" style="margin-bottom:8px"><label><input type="radio" name="dsys" value="BS" checked aria-label="dsys"><span>BS · बि.सं.</span></label><label><input type="radio" name="dsys" value="AD" aria-label="dsys"><span>AD</span></label></div><div id="bsIn" class="grid3"><select id="bY" aria-label="bY"></select><select id="bM" aria-label="bM"></select><select id="bD" aria-label="bD"></select></div><input id="start" type="date" class="hide" aria-label="start"><div class="note" id="conv" style="margin-top:6px"></div></div>
+  <div><label for="tds">TDS on interest (%)</label><input id="tds" type="number" inputmode="decimal" step="0.1" value="5" aria-label="TDS on interest (%)"></div><div><label for="matOut">Maturity date (calculated)</label><input id="matOut" readonly aria-label="Maturity date (calculated)"></div>
+  <div class="full"><label>Interest basis</label><div class="seg"><label><input type="radio" name="basis" value="bs" checked aria-label="basis"><span>BS months · actual days ÷ 365</span></label><label><input type="radio" name="basis" value="simple" aria-label="basis"><span>Simple · months ÷ 12</span></label></div></div>
   <div class="full"><label>Interest handling</label>
-   <div class="seg"><label><input type="radio" name="mode" value="payout" checked><span>Pay out interest</span></label><label><input type="radio" name="mode" value="compound"><span>Reinvest (compound)</span></label></div></div>
+   <div class="seg"><label><input type="radio" name="mode" value="payout" checked aria-label="mode"><span>Pay out interest</span></label><label><input type="radio" name="mode" value="compound" aria-label="mode"><span>Reinvest (compound)</span></label></div></div>
   <div class="full"><label>Frequency</label>
-   <div class="seg"><label><input type="radio" name="freq" value="q" checked><span>Bank quarter-end</span></label><label><input type="radio" name="freq" value="1"><span>Monthly</span></label><label><input type="radio" name="freq" value="3"><span>Quarterly</span></label><label><input type="radio" name="freq" value="6"><span>Half-yearly</span></label><label><input type="radio" name="freq" value="12"><span>Annually</span></label><label><input type="radio" name="freq" value="0"><span>At maturity</span></label><label><input type="radio" name="freq" value="c"><span>Custom</span></label></div></div>
-  <div class="full note" style="margin:0">Bank quarter-end: accrued interest is paid on the last day of Ashadh, Ashwin, Poush and Chaitra, whatever the opening date.</div><div class="full hide" id="cWrap"><label>Custom: every N months</label><input id="cN" type="number" inputmode="numeric" value="2" min="1"></div>
-  <div class="full"><details><summary class="note" style="cursor:pointer;font-weight:600">Certificate / FD no · Branch · Nominee (optional)</summary><div class="grid" style="margin-top:8px"><div><label>Certificate / FD no</label><input id="cert" placeholder="e.g. 123456"></div><div><label>Branch</label><input id="branch" placeholder="e.g. Durbar Marg"></div><div><label>Nominee</label><input id="nominee" placeholder="Name"></div></div></details></div>
+   <div class="seg"><label><input type="radio" name="freq" value="q" checked aria-label="freq"><span>Bank quarter-end</span></label><label><input type="radio" name="freq" value="1" aria-label="freq"><span>Monthly</span></label><label><input type="radio" name="freq" value="3" aria-label="freq"><span>Quarterly</span></label><label><input type="radio" name="freq" value="6" aria-label="freq"><span>Half-yearly</span></label><label><input type="radio" name="freq" value="12" aria-label="freq"><span>Annually</span></label><label><input type="radio" name="freq" value="0" aria-label="freq"><span>At maturity</span></label><label><input type="radio" name="freq" value="c" aria-label="freq"><span>Custom</span></label></div></div>
+  <div class="full note" style="margin:0">Bank quarter-end: accrued interest is paid on the last day of Ashadh, Ashwin, Poush and Chaitra, whatever the opening date.</div><div class="full hide" id="cWrap"><label for="cN">Custom: every N months</label><input id="cN" type="number" inputmode="numeric" value="2" min="1" aria-label="Custom: every N months"></div>
+  <div class="full"><details><summary class="note" style="cursor:pointer;font-weight:600">Certificate / FD no · Branch · Nominee (optional)</summary><div class="grid" style="margin-top:8px"><div><label for="cert">Certificate / FD no</label><input id="cert" placeholder="e.g. 123456" aria-label="Certificate / FD no"></div><div><label for="branch">Branch</label><input id="branch" placeholder="e.g. Durbar Marg" aria-label="Branch"></div><div><label for="nominee">Nominee</label><input id="nominee" placeholder="Name" aria-label="Nominee"></div></div></details></div>
  </div></div>
  <div class="card"><div class="res" id="res"></div><div class="note hide" id="dupW" style="color:var(--acc);margin:8px 0 0;font-weight:600"></div><div class="tw" id="sched"></div>
-  <button class="btn" id="save">Save this FD</button><button class="btn ghost hide" id="cancel" style="margin-top:8px">Cancel edit</button><button class="btn ghost" id="tplSave" style="margin-top:8px">⭐ Save as template</button>
+  <button type="button" class="btn" id="save">Save this FD</button><button type="button" class="btn ghost hide" id="cancel" style="margin-top:8px">Cancel edit</button><button type="button" class="btn ghost" id="tplSave" style="margin-top:8px">⭐ Save as template</button>
   <p class="note">Interest = Principal × Rate ÷ 12 × months per period. TDS is withheld on interest only (5% is the usual rate for individuals; edit if yours differs). Figures are estimates, so confirm with your bank.</p></div>
 </div>
 </div>
 
-<button class="btn fab" id="qaOpen" style="bottom:calc(76px + env(safe-area-inset-bottom,0px))" aria-haspopup="dialog">⚡ Quick add</button><button class="btn fab" id="sdOpen" aria-haspopup="dialog">📊 FD Summary</button><div class="sdBk" id="sdBk"></div>
-<aside class="sd" id="sd" role="dialog" aria-label="FD Excel summary" aria-hidden="true"><div class="row"><h2 style="margin:0;font-size:19px">📊 FD Summary · Excel</h2><button class="btn ghost" id="sdX" style="width:auto;padding:6px 12px" aria-label="Close">✕</button></div>
-<div class="tools" style="margin-top:12px"><button class="btn ghost" id="sdImp">⬆ Import Excel</button><button class="btn ghost" id="sdBkp">⬇ Backup .xlsx</button><button class="btn ghost" id="sdRep">⬇ Summary report</button><button class="btn ghost" id="sdTo">➡ Add to My FDs</button><button class="btn ghost" id="sdClr">Clear</button></div>
-<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="sdMerge" style="width:auto"><span>Merge into existing records (by id) instead of replacing</span></label>
-<input type="file" id="sdFile" accept=".xlsx,.xls,.csv" class="hide"><div class="note" id="sdMsg" style="margin-top:4px"></div><div id="sdBody"></div></aside>
+<button type="button" class="btn fab" id="qaOpen" style="bottom:calc(76px + env(safe-area-inset-bottom,0px))" aria-haspopup="dialog">⚡ Quick add</button><button type="button" class="btn fab" id="sdOpen" aria-haspopup="dialog">📊 FD Summary</button><div class="sdBk" id="sdBk"></div>
+<aside class="sd" id="sd" role="dialog" aria-label="FD Excel summary" aria-hidden="true"><div class="row"><h2 style="margin:0;font-size:19px">📊 FD Summary · Excel</h2><button type="button" class="btn ghost" id="sdX" style="width:auto;padding:6px 12px" aria-label="Close">✕</button></div>
+<div class="tools" style="margin-top:12px"><button type="button" class="btn ghost" id="sdImp">⬆ Import Excel</button><button type="button" class="btn ghost" id="sdBkp">⬇ Backup .xlsx</button><button type="button" class="btn ghost" id="sdRep">⬇ Summary report</button><button type="button" class="btn ghost" id="sdTo">➡ Add to My FDs</button><button type="button" class="btn ghost" id="sdClr">Clear</button></div>
+<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="sdMerge" style="width:auto" aria-label="Merge into existing records"><span>Merge into existing records (by id) instead of replacing</span></label>
+<input type="file" id="sdFile" accept=".xlsx,.xls,.csv" class="hide" aria-label="Import Excel backup"><div class="note" id="sdMsg" style="margin-top:4px"></div><div id="sdBody"></div></aside>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const NPR=n=>'रू '+Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const NPR=n=>{const v=Number(n);if(!isFinite(v))return 'रू —';return 'रू '+v.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* Non-blocking notices and confirmations: no blocking browser dialogs. */
+function notify(text,isErr,ms){
+  const s=String(text);
+  if(typeof window.ntoast==='function'){window.ntoast(s,isErr?'err':'ok',ms);return}
+  let w=document.getElementById('fdNotices');
+  if(!w){w=document.createElement('div');w.id='fdNotices';w.setAttribute('aria-live','polite');w.style.cssText='position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:130;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;max-width:92vw';document.body.appendChild(w)}
+  const n=document.createElement('div');n.setAttribute('role',isErr?'alert':'status');n.textContent=s;
+  n.style.cssText='background:'+(isErr?'#c8102e':'#1d2433')+';color:#fff;padding:11px 16px;border-radius:12px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3);text-align:center;max-width:92vw';
+  w.appendChild(n);setTimeout(()=>{n.style.transition='opacity .3s';n.style.opacity='0';setTimeout(()=>n.remove(),320)},ms||4200);
+}
+/* ask() resolves true/false and replaces the blocking native confirm dialog. */
+function ask(question,yes,no){
+  return new Promise(resolve=>{
+    const prev=document.activeElement;
+    const wrap=document.createElement('div');wrap.className='dlg';wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');
+    const box=document.createElement('div');box.className='dlgBox';
+    const p=document.createElement('p');p.textContent=String(question);
+    const btns=document.createElement('div');btns.className='dlgBtns';
+    const bNo=document.createElement('button');bNo.type='button';bNo.dataset.a='0';bNo.textContent=no||'Cancel';
+    const bYes=document.createElement('button');bYes.type='button';bYes.dataset.a='1';bYes.textContent=yes||'OK';
+    btns.appendChild(bNo);btns.appendChild(bYes);box.appendChild(p);box.appendChild(btns);wrap.appendChild(box);
+    document.body.appendChild(wrap);
+    const done=v=>{document.removeEventListener('keydown',onKey,true);wrap.remove();try{prev&&prev.focus&&prev.focus()}catch(e){}resolve(v)};
+    const onKey=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false)}else if(e.key==='Tab'){e.preventDefault();(document.activeElement===bYes?bNo:bYes).focus()}};
+    wrap.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)done(b.dataset.a==='1');else if(e.target===wrap)done(false)});
+    document.addEventListener('keydown',onKey,true);
+    try{bYes.focus()}catch(e){}
+  });
+}
+/* Spreadsheet safety: never let user text become a formula on export.
+   A leading apostrophe is stripped again on import (unsheet). */
+const DANGER_CELL=/^[=+\-@\t\r]/;
+const safeCell=v=>typeof v==='string'&&DANGER_CELL.test(v)?"'"+v:v;
+const unsheet=v=>typeof v==='string'&&/^'[=+\-@\t\r]/.test(v)?v.slice(1):v;
+const safeRow=r=>{const o={};for(const k of Object.keys(r))o[k]=safeCell(r[k]);return o};
 const KEY='fd-nepal-v1';let fds=[];
 let PROFS=[{id:'p1',name:'Personal'}],PID='p1';const kOf=p=>p==='p1'?KEY:KEY+':'+p;
 try{PROFS=JSON.parse(localStorage.getItem('fd-profs'))||PROFS;PID=localStorage.getItem('fd-pid')||'p1';if(!PROFS.some(p=>p.id===PID))PID=PROFS[0].id}catch(e){}
 try{fds=JSON.parse(localStorage.getItem(kOf(PID))||'[]')}catch(e){fds=[]}
-const persist=()=>{try{localStorage.setItem(kOf(PID),JSON.stringify(fds));localStorage.setItem('fd-dirty','1');localStorage.removeItem('fd-quota')}catch(e){try{localStorage.setItem('fd-quota','1')}catch(x){}}};
-const uid=()=>Date.now()+Math.floor(Math.random()*1e6);
+const persist=()=>{try{localStorage.setItem(kOf(PID),JSON.stringify(fds));localStorage.setItem('fd-dirty','1');localStorage.removeItem('fd-quota');return true}catch(e){try{localStorage.setItem('fd-quota','1')}catch(x){}notify('Storage is full — your latest changes were NOT saved. Export a backup now (Settings → Backup).',true,12000);return false}};
+const uid=()=>{try{if(window.crypto&&crypto.randomUUID)return crypto.randomUUID()}catch(e){}return 'fd-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6)};
 const fkey=o=>[o.bank,o.holder||'',o.P,o.r,o.months,o.start].join('|');
 const dupKey=o=>JSON.stringify([o.bank,o.holder||'',o.tag||'',o.P,o.r,o.months,o.start,o.tds,o.mode,o.freq,o.f||0,o.basis||'simple',o.remind!==false,!!o.closed,!!o.renewed,o.cert||'',o.branch||'',o.nominee||'']);
-const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const pd=s=>{const m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(s||''));if(!m)return new Date(NaN);const a=+m[1],b=+m[2],c=+m[3];if(!(a>=1900&&a<=2200&&b>=1&&b<=12&&c>=1&&c<=31))return new Date(NaN);const d=new Date(a,b-1,c);return d.getFullYear()===a&&d.getMonth()===b-1&&d.getDate()===c?d:new Date(NaN)};
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-const addM=(s,m)=>{const d=pd(s),day=d.getDate();const t=new Date(d.getFullYear(),d.getMonth()+m,1);const last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(day,last));return t};
+const addM=(s,m)=>{const d=pd(s);if(isNaN(d))return new Date(NaN);const day=d.getDate();const t=new Date(d.getFullYear(),d.getMonth()+m,1);const last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(day,last));return t};
 const fmt=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
 
-function calc(o){if(o.basis==='bs'){const b=calcBS(o);if(b)return b}
-  const f=o.f>0?o.f:o.months,n=Math.ceil(o.months/f-1e-9),rows=[];
+/* Bounds keep the engine from looping forever or emitting NaN/Infinity. */
+const LIM={P:1e12,r:100,months:1200};
+const clampNum=(v,lo,hi)=>{const n=Number(v);return isFinite(n)?Math.min(hi,Math.max(lo,n)):lo};
+const sanitizeFD=o=>{const c={...o};
+  c.P=clampNum(o.P,0,LIM.P);c.r=clampNum(o.r,0,LIM.r);c.tds=clampNum(o.tds,0,100);
+  c.months=Math.min(LIM.months,Math.max(1,Math.round(Number(o.months)||0)));
+  const f=Math.round(Number(o.f)||0);c.f=f>0?Math.min(f,c.months):0;return c};
+const badCalc=warn=>({rows:[],gross:0,tax:0,net:0,total:0,eff:0,end:new Date(NaN),warn,bad:true});
+const _calcCache=new Map();
+function calc(o){
+  if(!o||typeof o!=='object')return badCalc('No record data to calculate.');
+  const key=[o.basis,o.mode,o.freq,o.f,o.P,o.r,o.months,o.start,o.tds].join('|');
+  const hit=_calcCache.get(key);if(hit)return hit;
+  const res=calcUncached(o);
+  if(_calcCache.size>400)_calcCache.clear();_calcCache.set(key,res);return res;
+}
+function calcUncached(raw){
+  const o=sanitizeFD(raw);
+  if(isNaN(pd(o.start)))return badCalc('Start date is invalid — open the record and fix the date.');
+  if(o.P<=0)return badCalc('Principal must be greater than 0.');
+  if(o.basis==='bs'){const b=calcBS(o);if(b)return b;
+    const c=calcAD(o);c.warn='This term is outside the built-in BS calendar (2070–2099), so figures fall back to the AD/simple method and may differ slightly.';return c}
+  return calcAD(o);
+}
+function calcAD(o){
+  const f=o.f>0?o.f:o.months,n=Math.min(1200,Math.max(1,Math.ceil(o.months/f-1e-9))),rows=[];
   let bal=o.P,gross=0,tax=0;
   for(let i=1;i<=n;i++){
     const m=Math.min(f,o.months-(i-1)*f),base=o.mode==='compound'?bal:o.P;
@@ -157,8 +225,8 @@ function calc(o){if(o.basis==='bs'){const b=calcBS(o);if(b)return b}
     gross+=int;tax+=t;if(o.mode==='compound')bal+=int;
     rows.push({d:addM(o.start,Math.min(i*f,o.months)),int,t,net:int-t,bal:o.P+(o.mode==='compound'?gross:0)});
   }
-  const net=gross-tax,eff=o.mode==='compound'?(Math.pow(1+gross/o.P,12/o.months)-1)*100:o.r;
-  return{rows,gross,tax,net,total:o.P+net,eff,end:addM(o.start,o.months)};
+  const net=gross-tax,eff=o.mode==='compound'&&gross>0&&o.P>0?(Math.pow(1+gross/o.P,12/o.months)-1)*100:o.r;
+  return{rows,gross,tax,net,total:o.P+net,eff,end:addM(o.start,o.months),warn:''};
 }
 function readForm(){
   const fv=$('input[name=freq]:checked').value;
@@ -167,7 +235,18 @@ function readForm(){
     mode:$('input[name=mode]:checked').value,freq:fv,f:fv==='c'?Math.max(1,parseInt($('#cN').value)||1):fv==='q'?3:parseInt(fv),
     cert:($('#cert').value||'').trim(),branch:($('#branch').value||'').trim(),nominee:($('#nominee').value||'').trim()};
 }
-const valid=o=>o.P>0&&o.r>=0&&o.months>=1&&o.start;
+const valid=o=>{
+  if(!o)return false;
+  if(!isFinite(o.P)||!(o.P>0)||o.P>LIM.P)return false;
+  if(!isFinite(o.r)||o.r<0||o.r>LIM.r)return false;
+  if(!isFinite(o.months)||o.months<1||o.months>LIM.months)return false;
+  if(!o.start)return false;
+  const st=pd(o.start);if(isNaN(st))return false;
+  const max=new Date();max.setFullYear(max.getFullYear()+30);
+  if(st.getFullYear()<1990||st>max)return false;
+  if(o.basis==='bs'||o.freq==='q'){const sb=ad2bs(o.start);if(!sb)return false;if(!addBSM(sb,o.months))return false}
+  return true;
+};
 const schedHTML=(c,comp,mark)=>`<table><tr><th>Date</th>${c.basis?'<th>Days</th>':''}<th>Interest</th><th>TDS</th><th>Net</th>${comp?'<th>Balance</th>':''}${mark?'<th>Recv</th>':''}</tr>${c.rows.map((x,i)=>`<tr><td>${dstr(x.d,1)}</td>${c.basis?`<td>${x.days}</td>`:''}<td>${NPR(x.int)}</td><td>${NPR(x.t)}</td><td><b>${NPR(x.net)}</b></td>${comp?`<td>${NPR(x.bal)}</td>`:''}${mark?`<td>${mark(x,i)}</td>`:''}</tr>`).join('')}</table>`+monHTML(c);
 
 function preview0(e){syncDate(e);
@@ -176,9 +255,10 @@ function preview0(e){syncDate(e);
   if(dw){const sim=fds.find(x=>!x.closed&&!x.renewed&&x.bank===o.bank&&x.P===o.P&&x.r===o.r&&x.months===o.months&&x.start!==o.start);
     dw.classList.toggle('hide',!sim);dw.textContent=sim?'⚠️ Similar FD already exists: '+sim.bank+' · '+NPR(sim.P)+' · '+sim.r+'% · '+sim.months+' mo · started '+dstr(pd(sim.start)):''}
   const c=calc(o);
+  if(c.bad){$('#res').innerHTML=`<div class="note warn" role="status">⚠️ ${esc(c.warn||'These details cannot be calculated.')}</div>`;$('#sched').innerHTML='';$('#matOut').value='';if(dw)dw.classList.add('hide');return}
   $('#res').innerHTML=`<div class="tile main"><span>Total at maturity · ${dstr(c.end)}</span><b>${NPR(c.total)}</b></div>
   <div class="tile"><span>Gross interest</span><b>${NPR(c.gross)}</b></div><div class="tile"><span>TDS deducted</span><b>${NPR(c.tax)}</b></div>
-  <div class="tile"><span>Net interest</span><b>${NPR(c.net)}</b></div><div class="tile"><span>Effective yield p.a.</span><b>${c.eff.toFixed(2)}%</b></div>`;
+  <div class="tile"><span>Net interest</span><b>${NPR(c.net)}</b></div><div class="tile"><span>Effective yield p.a.</span><b>${(isFinite(c.eff)?c.eff:0).toFixed(2)}%</b></div>${c.warn?`<div class="note warn" role="status">⚠️ ${esc(c.warn)}</div>`:''}`;
   $('#sched').innerHTML=schedHTML(c,o.mode==='compound');$('#matOut').value=dtxt(c.end);
 }
 
@@ -195,12 +275,13 @@ function render0(){
   $('#list').innerHTML=items.filter(z=>fmatch(z.o)).map(({o,c,end,st,done},i)=>{
     const pct=Math.max(0,Math.min(100,(today-st)/(end-st)*100)),days=Math.ceil((end-today)/864e5);
     const fl=o.freq==='q'?'Bank quarter-end':o.freq==='0'?'At maturity':o.freq==='c'?`Every ${o.f} mo`:({1:'Monthly',3:'Quarterly',6:'Half-yearly',12:'Annually'})[o.f];
-    return`<div class="card fd" data-open="${o.id}" style="cursor:pointer${o.closed||o.renewed?';opacity:.6':''}"><div class="row"><div><h3>${esc(o.bank)}${o.tag?` <span class="tag">${esc(o.tag)}</span>`:''}</h3><div class="sub">${esc(o.holder)}${o.holder?' · ':''}${o.r}% · ${o.months} mo · ${o.mode==='compound'?'Compounded':'Paid out'} ${fl.toLowerCase()}${o.basis==='bs'?' · BS days ÷365':''}</div></div>
+    return`<div class="card fd" data-open="${esc(o.id)}" style="cursor:pointer${o.closed||o.renewed?';opacity:.6':''}"><div class="row"><div><h3>${esc(o.bank)}${o.tag?` <span class="tag">${esc(o.tag)}</span>`:''}</h3><div class="sub">${esc(o.holder)}${o.holder?' · ':''}${o.r}% · ${o.months} mo · ${o.mode==='compound'?'Compounded':'Paid out'} ${fl.toLowerCase()}${o.basis==='bs'?' · BS days ÷365':''}</div></div>
     <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex-shrink:0"><span class="badge ${done?'done':''}">${o.closed?'Closed':o.renewed?'Renewed':done?'Matured':days+' days left'}</span><span class="badge ${o.certGot?'done':''}" title="Certificate">${o.certGot?'📜 Cert ✓':'📜 Cert pending'}</span></div></div>
+    ${c.bad?`<div class="note warn" role="status">⚠️ ${esc(c.warn||'This record needs a fix before it can be calculated.')}</div>`:''}
     <div class="bar"><i style="width:${pct}%"></i></div><div class="sub">${dstr(st)} → ${dstr(end)}</div>
     <div class="kv"><div><span>Principal</span><b>${NPR(o.P)}</b></div><div><span>Total at maturity</span><b>${NPR(c.total)}</b></div><div><span>Net interest</span><b>${NPR(c.net)}</b></div><div><span>TDS</span><b>${NPR(c.tax)}</b></div></div>
     
-    <div class="acts"><button class="btn ghost" data-ed="${o.id}">✏️ Edit</button><button class="btn ghost" data-qe="${o.id}" title="Quick edit principal / rate / tag">⚡</button><button class="btn ghost" data-cpz="${o.id}" title="Copy as new FD">📋</button>${done&&!o.renewed&&!o.closed?`<button class="btn ghost" data-rn="${o.id}">🔁 Renew</button><button class="btn ghost" data-cl="${o.id}">✖ Cancel</button>`:''}<button class="btn ghost" data-del="${o.id}">Delete</button></div></div>`}).join('');
+    <div class="acts"><button type="button" class="btn ghost" data-ed="${esc(o.id)}">✏️ Edit</button><button type="button" class="btn ghost" data-qe="${esc(o.id)}" title="Quick edit principal / rate / tag">⚡</button><button type="button" class="btn ghost" data-cpz="${esc(o.id)}" title="Copy as new FD">📋</button>${done&&!o.renewed&&!o.closed?`<button type="button" class="btn ghost" data-rn="${esc(o.id)}">🔁 Renew</button><button type="button" class="btn ghost" data-cl="${esc(o.id)}">✖ Cancel</button>`:''}<button type="button" class="btn ghost" data-del="${esc(o.id)}">Delete</button></div></div>`}).join('');
 }
 
 /* matured / closed / renewed register — audit history */
@@ -211,10 +292,10 @@ function renderMat(){
   if(!done.length){tb.innerHTML='<div class="card empty"><span>No matured or closed FDs yet. Completed records will appear here for audit.</span></div>';return}
   tb.innerHTML=done.map(({o,c})=>{
     const st=o.renewed?'Renewed':o.settled?'Closed early':o.closed?'Closed':'Matured',rs=rcvStats(o,c);
-    return`<div class="card fd" data-open="${o.id}" style="cursor:pointer;opacity:.85"><div class="row"><div><h3>${esc(o.bank)}${o.tag?` <span class="tag">${esc(o.tag)}</span>`:''}</h3><div class="sub">${esc(o.holder||'—')} · ${o.r}% · ${o.months} mo</div></div><span class="badge ${o.closed||o.settled?'':'done'}">${st}</span></div>
+    return`<div class="card fd" data-open="${esc(o.id)}" style="cursor:pointer;opacity:.85"><div class="row"><div><h3>${esc(o.bank)}${o.tag?` <span class="tag">${esc(o.tag)}</span>`:''}</h3><div class="sub">${esc(o.holder||'—')} · ${o.r}% · ${o.months} mo</div></div><span class="badge ${o.closed||o.settled?'':'done'}">${st}</span></div>
     <div class="kv"><div><span>Principal</span><b>${NPR(o.P)}</b></div><div><span>Term</span><b>${dstr(pd(o.start))} → ${dstr(c.end)}</b></div><div><span>Net interest</span><b>${NPR(c.net)}</b></div><div><span>TDS</span><b>${NPR(c.tax)}</b></div><div><span>Total</span><b>${NPR(c.total)}</b></div><div><span>Interest received</span><b>${NPR(rs.got.n)}</b></div></div>
     <div class="sub" style="margin-top:8px">Cert: ${o.certGot?'✓ Received':'Pending'}${o.cert?' · FD no '+esc(o.cert):''}${o.certFile?' · '+esc(o.certFile.name):''}${o.settled?' · settled '+dstr(pd(o.settled.d),1)+' · '+NPR(o.settled.total||0):''}</div>
-    <div class="acts"><button class="btn ghost" data-mat_ed="${o.id}">✏️ Edit</button>${!o.renewed?`<button class="btn ghost" data-mat_rn="${o.id}">🔁 Renew</button>`:''}${o.closed?`<button class="btn ghost" data-mat_ro="${o.id}">↩ Reopen</button>`:''}${c.end<=day0()&&!o.closed&&!o.renewed?`<button class="btn ghost" data-mat_cl="${o.id}">✖ Close</button>`:''}<button class="btn ghost" data-mat_del="${o.id}">Delete</button></div></div>`}).join('');
+    <div class="acts"><button type="button" class="btn ghost" data-mat_ed="${esc(o.id)}">✏️ Edit</button>${!o.renewed?`<button type="button" class="btn ghost" data-mat_rn="${esc(o.id)}">🔁 Renew</button>`:''}${o.closed?`<button type="button" class="btn ghost" data-mat_ro="${esc(o.id)}">↩ Reopen</button>`:''}${c.end<=day0()&&!o.closed&&!o.renewed?`<button type="button" class="btn ghost" data-mat_cl="${esc(o.id)}">✖ Close</button>`:''}<button type="button" class="btn ghost" data-mat_del="${esc(o.id)}">Delete</button></div></div>`}).join('');
 }
 $('#matList').addEventListener('click',e=>{
   const b=e.target.closest('button');
@@ -240,8 +321,8 @@ $('#list').addEventListener('click',e=>{
 });
 $$('.tabs button').forEach(b=>b.onclick=()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$('#listWrap').classList.toggle('hide',b.dataset.t!=='list');$('#matWrap').classList.toggle('hide',b.dataset.t!=='mat');$('#add').classList.toggle('hide',b.dataset.t!=='add');$('#insights').classList.toggle('hide',b.dataset.t!=='ins');if(b.dataset.t==='ins')renderIns();$('#settings').classList.toggle('hide',b.dataset.t!=='set');if(b.dataset.t==='set')renderSet();if(b.dataset.t==='mat')renderMat()});
 $$('#add input,#add select').forEach(el=>{el.addEventListener('input',preview);el.addEventListener('change',preview)});
-$('#save').onclick=()=>{const o=readForm();if(!valid(o)){alert('Please enter principal, rate, term and start date.');return}
-  remember(o);if(editId!=null){const old=fds.find(x=>x.id===editId);o.id=editId;if(old){if(old.closed)o.closed=true;if(old.renewed)o.renewed=true;o.rcv=old.rcv;o.settled=old.settled;o.certGot=old.certGot;o.certFile=old.certFile}fds=fds.map(x=>x.id===editId?o:x);setEdit(null)}else{if(fds.some(x=>dupKey(x)===dupKey(o))&&!confirm('An identical FD is already saved. Save anyway?'))return;o.id=uid();fds.push(o);if(renewFrom!=null){const z=fds.find(x=>x.id===renewFrom);if(z)z.renewed=true;renewFrom=null}}persist();render();$('.tabs button[data-t=list]').click();window.scrollTo(0,0)};
+$('#save').onclick=async()=>{const o=readForm();if(!valid(o)){notify('Enter a principal above 0, a rate of 0–100%, a term of 1–1200 months and a valid start date (BS 2070–2099 for BS basis).',true);return}
+  remember(o);if(editId!=null){const old=fds.find(x=>x.id===editId);o.id=editId;if(old){if(old.closed)o.closed=true;if(old.renewed)o.renewed=true;o.rcv=old.rcv;o.settled=old.settled;o.certGot=old.certGot;o.certFile=old.certFile}fds=fds.map(x=>x.id===editId?o:x);setEdit(null)}else{if(fds.some(x=>dupKey(x)===dupKey(o))&&!(await ask('An identical FD is already saved. Save it anyway?','Save anyway','Cancel')))return;o.id=uid();fds.push(o);if(renewFrom!=null){const z=fds.find(x=>x.id===renewFrom);if(z)z.renewed=true;renewFrom=null}}persist();render();$('.tabs button[data-t=list]').click();window.scrollTo(0,0)};
 /* ---------- BS engine ---------- */
 const BSN=['Baisakh','Jestha','Ashadh','Shrawan','Bhadra','Ashwin','Kartik','Mangsir','Poush','Magh','Falgun','Chaitra'],
 BSP=['बैशाख','जेष्ठ','आषाढ','श्रावण','भदौ','आश्विन','कार्तिक','मंसिर','पौष','माघ','फाल्गुन','चैत्र'];
@@ -261,6 +342,7 @@ function ad2bs(s){if(!s)return null;const n=adDay(s);if(isNaN(n)||n<0||n>=MS[NM]
 function bs2adISO(y,m,d){if(!(y>=Y0&&y<Y0+BSD.length&&m>=1&&m<=12&&d>=1&&d<=bsDim(y,m)))return null;return dayISO(bsDay({y,m,d}))}
 function addBSM(b,n){const i=(b.y-Y0)*12+b.m-1+n;if(i<0||i>=NM)return null;const y=Y0+Math.floor(i/12),m=i%12+1;return{y,m,d:Math.min(b.d,bsDim(y,m))}}
 function calcBS(o){
+  if(!o||o.P<=0||!(o.months>=1)||o.months>LIM.months)return null;
   const sb=ad2bs(o.start);if(!sb)return null;
   let Q=null;
   if(o.freq==='q'){const eb=addBSM(sb,o.months);if(!eb)return null;const s0=bsDay(sb),e0=bsDay(eb);Q=[];for(let k=(sb.y-Y0)*12+sb.m;k<NM&&MS[k]<e0;k++)if(k%12%3===0&&MS[k]>s0)Q.push({nd:MS[k],pay:MS[k]-1});Q.push({nd:e0,pay:e0})}
@@ -336,7 +418,7 @@ $('#exX').onclick=()=>{
     (c.mon||[]).forEach(z=>M.push({Bank:o.bank,Holder:o.holder,Month:BSN[z.k%12],Year:Y0+Math.floor(z.k/12),Days:z.days,Interest:+z.int.toFixed(2)}));A.push({ID:o.src||String(o.id),Bank:o.bank,Holder:o.holder,Tag:o.tag||'',Principal:o.P,'Rate %':o.r,Months:o.months,'Start Date':o.start,'Start Date (BS)':bst(o.start),'TDS %':o.tds,Mode:o.mode,Basis:o.basis||'simple','Frequency (months)':o.freq==='q'?'q':o.f>0?o.f:0,'Maturity Date':iso(c.end),'Maturity Date (BS)':bst(iso(c.end)),'Gross Interest':+c.gross.toFixed(2),'TDS Amount':+c.tax.toFixed(2),'Net Interest':+c.net.toFixed(2),'Total at Maturity':+c.total.toFixed(2),Status:o.closed?'Closed':o.renewed?'Renewed':'Active',Remind:o.remind===false?'No':'Yes','Certificate / FD no':o.cert||'','Branch':o.branch||'','Nominee':o.nominee||'','Certificate status':o.certGot?'Received':'Pending','Certificate file':o.certFile?o.certFile.name+' ('+(o.certFile.size/1024).toFixed(0)+' KB)':'','Received payouts':(o.rcv||[]).length,'Interest received':+((o.rcv||[]).reduce((s,r)=>s+(r.net||0),0)).toFixed(2)});
     c.rows.forEach((x,i)=>S.push({Bank:o.bank,Holder:o.holder,'#':i+1,Date:iso(x.d),'Date (BS)':bst(iso(x.d)),Days:x.days||'',Interest:+x.int.toFixed(2),TDS:+x.t.toFixed(2),Net:+x.net.toFixed(2)}))});
   const wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(A),'FDs');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(S),'Payout Schedule');if(M.length)XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(M),'BS Month-wise');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(A.map(safeRow)),'FDs');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(S.map(safeRow)),'Payout Schedule');if(M.length)XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(M.map(safeRow)),'BS Month-wise');
   saveFile('fd-records-'+iso(new Date())+'.xlsx',XLSX.write(wb,{type:'array',bookType:'xlsx'}));
 };
 function normDate(v){
@@ -345,12 +427,15 @@ function normDate(v){
 }
 function norm(r){
   if(!r||typeof r!=='object')return null;
-  const m={};for(const k in r)m[k.toLowerCase().replace(/[^a-z]/g,'')]=r[k];
+  const m=Object.create(null);for(const k in r){if(!Object.prototype.hasOwnProperty.call(r,k))continue;const kk=k.toLowerCase().replace(/[^a-z]/g,'');if(kk==='__proto__'||kk==='constructor'||kk==='prototype')continue;m[kk]=r[k]}
   const pick=(...a)=>{for(const x of a)if(m[x]!==undefined&&m[x]!=='')return m[x]};
   const o={bank:String(pick('bank','bankinstitution')||'Fixed deposit').trim(),holder:String(pick('holder','accountholder','label','labelholder')||'').trim(),tag:String(pick('tag','category')||'').trim(),
     P:parseFloat(pick('p','principal','principalnpr','amount')),r:parseFloat(pick('r','rate','ratepa')),months:pick('months','term')!==undefined?parseInt(pick('months','term')):Math.round((parseFloat(pick('duration'))||0)*(/year/i.test(String(pick('durationunit')||''))?12:1)),
     start:normDate(pick('start','startdate','startdatebs')),tds:parseFloat(pick('tds','tdspercent')),mode:/comp/i.test(String(pick('mode')))?'compound':'payout',basis:/^(bs|actual)/i.test(String(pick('basis')||''))?'bs':'simple'};
   if(isNaN(o.tds))o.tds=5;o.tds=Math.min(100,Math.max(0,o.tds));
+  ['bank','holder','tag','cert','branch','nominee'].forEach(k=>{if(typeof o[k]==='string')o[k]=unsheet(o[k].replace(/[\u0000-\u001f\u007f]/g,' ')).slice(0,120)});
+  if(!isFinite(o.P)||o.P<=0||o.P>LIM.P||!isFinite(o.r)||o.r<0||o.r>LIM.r||!isFinite(o.months)||o.months<1||o.months>LIM.months)return null;
+  if(!o.start||isNaN(pd(o.start)))return null;
   const fr=pick('freq','frequency','frequencymonths'),isq=fr===undefined||/^q/i.test(String(fr));let f=parseInt(pick('f','freq','frequency','frequencymonths'));if(isNaN(f))f=3;
   o.f=f<=0?0:f;o.freq=isq?'q':[1,3,6,12].includes(f)?String(f):f<=0?'0':'c';if(isq)o.basis='bs';
   if(r.closed===true)o.closed=true;if(r.renewed===true)o.renewed=true;if(r.remind===false)o.remind=false;const st=String(pick('status')||'');if(/^closed/i.test(st))o.closed=true;if(/^renewed/i.test(st))o.renewed=true;if(/^(no|false|0)$/i.test(String(pick('remind')==null?'':pick('remind'))))o.remind=false;const sid=pick('id','src');if(sid!==undefined)o.src=String(r.src||sid);
@@ -387,7 +472,7 @@ let REM=30,SRT='end';try{REM=+localStorage.getItem('fd-rem')||30;SRT=localStorag
 function renderRem(){
   if(!fds.length){$('#rem').innerHTML='';return}
   const ev=events(REM),ymd=(d,a)=>iso(new Date(d.getFullYear(),d.getMonth(),d.getDate()+a)).replace(/-/g,'');
-  $('#rem').innerHTML=`<div class="card"><div class="row"><b>⏰ <span>Upcoming</span></b><span class="note" style="margin:0"><select id="remSel" style="width:auto;padding:4px 8px">${[7,15,30,60,90].map(n=>`<option value="${n}"${n===REM?' selected':''}>${n}</option>`).join('')}</select> <span>days</span></span></div>`+(ev.length?ev.map(e=>`<div class="row ev"><div><b>${esc(e.o.bank)}</b><div class="sub"><span>${e.last?'Matures · principal + interest':'Interest payout'}</span> · ${dstr(e.d)}</div></div><div style="text-align:right"><b>${NPR(e.amt)}</b><div class="sub">${e.dl?e.dl+' days left':'<span>Today</span>'} <a target="_blank" rel="noopener" href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('FD '+(e.last?'maturity':'payout')+': '+e.o.bank)}&dates=${ymd(e.d,0)}/${ymd(e.d,1)}">📅</a></div></div></div>`).join(''):'<div class="sub" style="margin-top:8px"><span>Nothing due in this period.</span></div>')+'</div>';
+  $('#rem').innerHTML=`<div class="card"><div class="row"><b>⏰ <span>Upcoming</span></b><span class="note" style="margin:0"><select id="remSel" style="width:auto;padding:4px 8px" aria-label="remSel">${[7,15,30,60,90].map(n=>`<option value="${n}"${n===REM?' selected':''}>${n}</option>`).join('')}</select> <span>days</span></span></div>`+(ev.length?ev.map(e=>`<div class="row ev"><div><b>${esc(e.o.bank)}</b><div class="sub"><span>${e.last?'Matures · principal + interest':'Interest payout'}</span> · ${dstr(e.d)}</div></div><div style="text-align:right"><b>${NPR(e.amt)}</b><div class="sub">${e.dl?e.dl+' days left':'<span>Today</span>'} <a target="_blank" rel="noopener" href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('FD '+(e.last?'maturity':'payout')+': '+e.o.bank)}&dates=${ymd(e.d,0)}/${ymd(e.d,1)}">📅</a></div></div></div>`).join(''):'<div class="sub" style="margin-top:8px"><span>Nothing due in this period.</span></div>')+'</div>';
 }
 $('#rem').addEventListener('change',e=>{if(e.target.id==='remSel'){REM=+e.target.value;try{localStorage.setItem('fd-rem',REM)}catch(x){}renderRem();applyLang()}});
 /* insights */
@@ -404,7 +489,7 @@ function renderIns(){
   <div class="card"><div class="row"><b>Cash-flow chart</b><div class="chips" style="margin:0"><span class="chip ${CFM==='m'?'on':''}" data-cf="m">Monthly</span><span class="chip ${CFM==='q'?'on':''}" data-cf="q">Quarterly</span></div></div><canvas id="cf" style="width:100%;height:200px;margin-top:10px"></canvas><div class="note">Interest payouts plus principal on maturity, by BS month or bank quarter.</div></div>
   <div class="card"><b>Cash inflow · next 12 BS months</b><div class="cols">${bk.map(z=>`<div class="col">${z.v?K(z.v):''}<i style="height:${z.v/mx*100*.75}%"></i>${BSN[z.m-1].slice(0,3)}</div>`).join('')}</div><div class="note">Interest payouts plus principal on maturity.</div></div>
   <div class="card"><b>Payouts received</b><div class="kv"><div><span>Received (interest + principal)</span><b>${NPR(rg+rp)}</b></div><div><span>Pending receipt</span><b>${NPR(rpd+rpp)}</b></div></div><div class="note">Mark payouts as received from any FD's detail view. Pending includes scheduled interest and maturity principal not yet marked.</div></div>
-  <div class="card"><b>Tax &amp; comparison</b><div class="note">TDS statement for tax filing, or compare FDs side by side.</div><div class="acts" style="margin-top:10px"><button class="btn ghost" data-t_d="1">🧾 TDS statement</button><button class="btn ghost" data-cmp="1">⚖️ Compare FDs</button></div></div>${smartIns()}`;drawCF();
+  <div class="card"><b>Tax &amp; comparison</b><div class="note">TDS statement for tax filing, or compare FDs side by side.</div><div class="acts" style="margin-top:10px"><button type="button" class="btn ghost" data-t_d="1">🧾 TDS statement</button><button type="button" class="btn ghost" data-cmp="1">⚖️ Compare FDs</button></div></div>${smartIns()}`;drawCF();
 }
 /* Nepali */
 const EX={'Matured on':'परिपक्व भएको','renew or cancel?':'नवीकरण वा रद्द?','Matures in':'परिपक्वता हुन बाँकी','✖ Cancel FD':'✖ FD रद्द','✖ Cancel':'✖ रद्द','↩ Reopen':'↩ पुन: खोल्नुहोस्','Closed':'बन्द','📤 Share':'📤 सेयर','📤 Share summary':'📤 सारांश सेयर','Share summary':'सारांश सेयर','Action needed today':'आज कारबाही आवश्यक','Remind me before maturity (30 / 15 / 10 days)':'परिपक्वता अघि सम्झाउनुहोस् (30 / 15 / 10 दिन)','Import official calendar':'आधिकारिक पात्रो आयात','Import':'आयात','Reset all years':'सबै वर्ष रिसेट','📋 Copy':'📋 कपी','Settings':'सेटिङ','⚡ Quick entry':'⚡ छिटो प्रविष्टि','Last entry:':'पछिल्लो प्रविष्टि:','↻ Use & edit':'↻ प्रयोग र सम्पादन','📋 Duplicate':'📋 प्रतिलिपि','Save':'सुरक्षित','Reset':'रिसेट','Saved banks':'सुरक्षित बैंकहरू','edited':'सम्पादित','Bank quarter-end':'बैंक त्रैमासिक अन्त','Bank quarter-end: accrued interest is paid on the last day of Ashadh, Ashwin, Poush and Chaitra, whatever the opening date.':'बैंक त्रैमासिक अन्त: खोलेको मिति जेसुकै भए पनि आषाढ, आश्विन, पौष र चैत्र मसान्तमा आर्जित ब्याज भुक्तानी हुन्छ।','Fiscal year: Shrawan 1 to Ashadh end of the next year. Interest counts in the year it is paid (quarter-end).':'आर्थिक वर्ष: श्रावण १ देखि अर्को वर्षको आषाढ मसान्तसम्म। ब्याज भुक्तानी हुने वर्षमा गनिन्छ।','Tag / category':'ट्याग / वर्ग','Cash-flow chart':'नगद प्रवाह चार्ट','Interest payouts plus principal on maturity, by BS month or bank quarter.':'बि.सं. महिना वा बैंक त्रैमासिक अनुसार ब्याज र परिपक्वतामा सावा।','Renewed':'नवीकरण भयो','🔁 Renew':'🔁 नवीकरण','🔁 Renew principal':'🔁 सावा नवीकरण','🔁 Renew + interest':'🔁 सावा + ब्याज नवीकरण','⭐ Templates':'⭐ टेम्पलेट','⭐ Save as template':'⭐ टेम्पलेटमा सुरक्षित','✓ Saved':'✓ सुरक्षित','＋ Profile':'＋ प्रोफाइल','No matching deposits.':'मेल खाने निक्षेप फेला परेन।','Interest rate':'ब्याज दर','Term':'अवधि','Maturity date':'परिपक्वता मिति','Payout':'भुक्तानी','Basis':'आधार','Export JSON':'JSON निर्यात','💾 Data is stored only in this browser. Export a JSON backup after each session.':'💾 डेटा यही ब्राउजरमा मात्र छ। प्रत्येक सत्रपछि JSON ब्याकअप निर्यात गर्नुहोस्।','Fixed Deposit Report':'मुद्दती निक्षेप प्रतिवेदन','Generated':'तयार मिति','Amounts in Rs':'रकम रुपैँयामा','Total principal':'कुल सावा','Deposits':'निक्षेपहरू','Bank':'बैंक','Rate':'दर','Matures (BS)':'परिपक्वता (बि.सं.)','Total':'जम्मा','Fiscal-year summary (Shrawan-Ashadh)':'आर्थिक वर्ष सारांश (श्रावण–आषाढ)','Upcoming in the next 90 days':'आगामी ९० दिनभित्र','Maturity':'परिपक्वता','My FDs':'मेरा FD','Insights':'विश्लेषण','Add / Calculate':'थप / गणना','Total principal invested':'कुल लगानी (सावा)','Net interest (after TDS)':'खुद ब्याज (कर पछि)','Total at maturity':'परिपक्वतामा जम्मा','Active deposits':'सक्रिय निक्षेप','⬇ Export JSON':'⬇ JSON निर्यात','⬇ Export Excel':'⬇ Excel निर्यात','⬆ Import JSON / Excel':'⬆ JSON / Excel आयात','📄 PDF report':'📄 PDF रिपोर्ट','Clear all':'सबै हटाउनुहोस्','Upcoming':'आउँदो','days':'दिन','Today':'आज','Interest payout':'ब्याज भुक्तानी','Matures · principal + interest':'परिपक्व · सावा + ब्याज','Nothing due in this period.':'यस अवधिमा कुनै रकम आउँदैन।','Next payout:':'अर्को भुक्तानी:','from':'बाट','on':'मिति','No fixed deposits yet.':'अझै कुनै मुद्दती निक्षेप छैन।','Tap':'ट्याप गर्नुहोस्','to record your first one.':'र पहिलो थप्नुहोस्।','Add an FD to see insights.':'विश्लेषण हेर्न FD थप्नुहोस्।','Fiscal-year interest & TDS':'आर्थिक वर्षको ब्याज र कर','Counted in the fiscal year (Shrawan–Ashadh) in which each payout falls.':'प्रत्येक भुक्तानी पर्ने आर्थिक वर्ष (श्रावण–आषाढ) अनुसार।','Fiscal year':'आर्थिक वर्ष','Gross':'कुल','Deposits by bank':'बैंक अनुसार निक्षेप','Cash inflow · next 12 BS months':'आगामी १२ बि.सं. महिनाको नगद आगमन','Interest payouts plus principal on maturity.':'ब्याज भुक्तानी र परिपक्वतामा सावा।','Bank / Institution':'बैंक / संस्था','Label / Holder':'नाम / धनी','Principal (रू)':'सावा (रू)','Interest rate (% p.a.)':'ब्याज दर (% वार्षिक)','Term (BS months)':'अवधि (बि.सं. महिना)','Unit':'एकाइ','Months':'महिना','Years':'वर्ष','Start date':'सुरु मिति','TDS on interest (%)':'ब्याजमा कर कट्टी (%)','Maturity date (calculated)':'परिपक्वता मिति (गणना)','Interest basis':'ब्याज आधार','BS months · actual days ÷ 365':'बि.सं. महिना · वास्तविक दिन ÷ 365','Simple · months ÷ 12':'साधारण · महिना ÷ 12','Interest handling':'ब्याज व्यवस्था','Pay out interest':'ब्याज भुक्तानी','Reinvest (compound)':'पुनर्लगानी (चक्रीय)','Frequency':'अन्तराल','Monthly':'मासिक','Quarterly':'त्रैमासिक','Half-yearly':'अर्धवार्षिक','Annually':'वार्षिक','At maturity':'परिपक्वतामा','Custom':'अनुकूल','Custom: every N months':'अनुकूल: प्रत्येक N महिना','Gross interest':'कुल ब्याज','TDS deducted':'कर कट्टी','Net interest':'खुद ब्याज','Effective yield p.a.':'प्रभावकारी प्रतिफल वार्षिक','Save this FD':'यो FD सुरक्षित गर्नुहोस्','Update FD':'FD अद्यावधिक गर्नुहोस्','Cancel edit':'सम्पादन रद्द','Date':'मिति','Days':'दिन','Interest':'ब्याज','TDS':'कर','Net':'खुद','Balance':'मौज्दात','✏️ Edit':'✏️ सम्पादन','Schedule':'तालिका','Delete':'मेट्नुहोस्','Principal':'सावा','BS month':'बि.सं. महिना','Interest accrued':'आर्जित ब्याज','Month-wise accrual · BS calendar':'महिनागत ब्याज · बि.सं. पात्रो','Matured':'परिपक्व'};
@@ -425,8 +510,8 @@ $$('.lg button').forEach(b=>{b.classList.toggle('on',b.dataset.lg===LANG);b.oncl
 /* ---------- v3: tags, detail, rollover, templates, profiles, canvas chart, backup, Nepali PDF ---------- */
 let FT='',FQ='',CFM='m',renewFrom=null,TPL=[];
 try{TPL=JSON.parse(localStorage.getItem('fd-tpl')||'[]')}catch(e){}
-const saveTpl=()=>{try{localStorage.setItem('fd-tpl',JSON.stringify(TPL))}catch(e){}};
-const saveProfs=()=>{try{localStorage.setItem('fd-profs',JSON.stringify(PROFS));localStorage.setItem('fd-pid',PID)}catch(e){}};
+const saveTpl=()=>{try{localStorage.setItem('fd-tpl',JSON.stringify(TPL))}catch(e){notify('Storage is full — templates were not saved.',true)}};
+const saveProfs=()=>{try{localStorage.setItem('fd-profs',JSON.stringify(PROFS));localStorage.setItem('fd-pid',PID)}catch(e){notify('Storage is full — the profile list was not saved.',true)}};
 const fmatch=o=>(!FT||o.tag===FT)&&(!FQ||[o.bank,o.holder,o.tag,o.P,o.r].join(' ').toLowerCase().includes(FQ));
 function renderF(){
   const tags=[...new Set(fds.map(o=>o.tag).filter(Boolean))];if(FT&&!tags.includes(FT))FT='';
@@ -442,10 +527,10 @@ function renderBk(){let d='0',lb='',q='';try{d=localStorage.getItem('fd-dirty')|
   const cs=certStats();
   let stale='';if(q)stale=' <b style="color:var(--acc)">Storage full — large certificate files may not be saving. Export a backup and remove files.</b>';else if(fds.length){const days=lb?Math.floor((Date.now()-pd(lb))/864e5):null;
     stale=days===null?' <b style="color:var(--acc)">Never backed up.</b>':days>7?' <b style="color:var(--acc)">Last backup '+days+' days ago.</b>':' <span class="sub">Last backup '+days+' days ago.</span>'}
-  $('#bk').innerHTML=fds.length&&d==='1'?'<div class="editing"><span>💾 Data is stored only in this browser. Export a JSON backup after each session.'+(cs.n?' Includes '+cs.n+' certificate file(s) ('+(cs.b/1024).toFixed(0)+' KB).':'')+'</span>'+stale+' <button class="btn ghost" id="bkNow" style="width:auto;padding:4px 10px;margin-left:6px">Export JSON</button></div>':''}
+  $('#bk').innerHTML=fds.length&&d==='1'?'<div class="editing"><span>💾 Data is stored only in this browser. Export a JSON backup after each session.'+(cs.n?' Includes '+cs.n+' certificate file(s) ('+(cs.b/1024).toFixed(0)+' KB).':'')+'</span>'+stale+' <button type="button" class="btn ghost" id="bkNow" style="width:auto;padding:4px 10px;margin-left:6px">Export JSON</button></div>':''}
 $('#bk').addEventListener('click',e=>{if(e.target.id==='bkNow')$('#exJ').click()});
 /* profiles */
-function renderProfs(){$('#pSel').innerHTML=PROFS.map(p=>`<option value="${p.id}"${p.id===PID?' selected':''}>${esc(p.name)}</option>`).join('');$('#pDel').classList.toggle('hide',PROFS.length<2)}
+function renderProfs(){$('#pSel').innerHTML=PROFS.map(p=>`<option value="${esc(p.id)}"${p.id===PID?' selected':''}>${esc(p.name)}</option>`).join('');$('#pDel').classList.toggle('hide',PROFS.length<2)}
 function switchP(id){PID=id;saveProfs();try{fds=JSON.parse(localStorage.getItem(kOf(PID))||'[]')}catch(e){fds=[]}setEdit(null);FT='';FQ='';$('#q').value='';renderProfs();render()}
 $('#pSel').onchange=e=>switchP(e.target.value);
 let renP=false;
@@ -475,8 +560,8 @@ function openDetail(id){
   R.push(['Certificate status',(o.certGot?'<b style="color:var(--ok)">Received</b>':'<span>Pending</span>')+(o.certFile?' · '+esc(o.certFile.name):'')]);
   if(o.settled)R.push(['Settled early',dstr(pd(o.settled.d),1)+' · '+NPR(o.settled.total||0)]);
   const rs=rcvStats(o,c);if((o.rcv||[]).length||o.settled)R.push(['Interest received',NPR(rs.got.n)],['Principal received',NPR(rs.got.p)],['Pending receipt',NPR(rs.pend.n+rs.pend.p)]);
-  const mark=(x,i)=>{const k=i+'|'+iso(x.d),on=(o.rcv||[]).some(r=>r.k===k);return`<button class="btn ghost" data-rcv="${i}" data-k="${k}" data-oid="${o.id}" style="width:auto;padding:3px 9px;font-size:11px">${on?'✓ Recv':'Mark'}</button>`};
-  $('#modal').innerHTML=`<div class="sheet"><div class="row"><div><h2 style="margin:0;font-size:19px">${esc(o.bank)}${o.tag?` <span class="tag">${esc(o.tag)}</span>`:''}</h2><div class="sub">${esc(o.holder||'')}</div></div><button class="btn ghost" id="mx" style="width:auto;padding:6px 12px">✕</button></div><div class="rcp">${R.map(([k,v])=>`<div class="rr"><span>${k}</span><b>${v}</b></div>`).join('')}</div><div class="note" style="margin:10px 0 0">Tap <b>Mark</b> on a payout row to record it as received.</div>${done&&!o.closed&&!o.renewed?`<div class="note" style="color:var(--acc);font-weight:600">${renewTip(o)}</div>`:''}<div class="tw">${schedHTML(c,o.mode==='compound',mark)}</div><div class="acts" style="margin-top:14px"><button class="btn ghost" data-ed="${o.id}">✏️ Edit</button><button class="btn ghost" data-dup="${o.id}">📋 Duplicate</button><button class="btn ghost" data-sh="${o.id}">📤 Share</button><button class="btn ghost" data-cert="${o.id}">📜 Certificate</button>${!o.closed?`<button class="btn ghost" data-early="${o.id}">⚡ Close early</button>`:''}${o.closed?`<button class="btn ghost" data-ro="${o.id}">↩ Reopen</button>`:''}${done&&!o.renewed&&!o.closed?`<button class="btn ghost" data-cl="${o.id}">✖ Cancel FD</button><button class="btn ghost" data-rn="${o.id}">🔁 Renew principal</button><button class="btn ghost" data-rw="${o.id}">🔁 Renew + interest</button>`:''}<button class="btn ghost" data-dl="${o.id}">Delete</button></div></div>`;
+  const mark=(x,i)=>{const k=i+'|'+iso(x.d),on=(o.rcv||[]).some(r=>r.k===k);return`<button type="button" class="btn ghost" data-rcv="${i}" data-k="${k}" data-oid="${esc(o.id)}" style="width:auto;padding:3px 9px;font-size:11px">${on?'✓ Recv':'Mark'}</button>`};
+  $('#modal').innerHTML=`<div class="sheet"><div class="row"><div><h2 style="margin:0;font-size:19px">${esc(o.bank)}${o.tag?` <span class="tag">${esc(o.tag)}</span>`:''}</h2><div class="sub">${esc(o.holder||'')}</div></div><button type="button" class="btn ghost" data-close="1" style="width:auto;padding:6px 12px">✕</button></div><div class="rcp">${R.map(([k,v])=>`<div class="rr"><span>${k}</span><b>${v}</b></div>`).join('')}</div><div class="note" style="margin:10px 0 0">Tap <b>Mark</b> on a payout row to record it as received.</div>${done&&!o.closed&&!o.renewed?`<div class="note" style="color:var(--acc);font-weight:600">${renewTip(o)}</div>`:''}<div class="tw">${schedHTML(c,o.mode==='compound',mark)}</div><div class="acts" style="margin-top:14px"><button type="button" class="btn ghost" data-ed="${esc(o.id)}">✏️ Edit</button><button type="button" class="btn ghost" data-dup="${esc(o.id)}">📋 Duplicate</button><button type="button" class="btn ghost" data-sh="${esc(o.id)}">📤 Share</button><button type="button" class="btn ghost" data-cert="${esc(o.id)}">📜 Certificate</button>${!o.closed?`<button type="button" class="btn ghost" data-early="${esc(o.id)}">⚡ Close early</button>`:''}${o.closed?`<button type="button" class="btn ghost" data-ro="${esc(o.id)}">↩ Reopen</button>`:''}${done&&!o.renewed&&!o.closed?`<button type="button" class="btn ghost" data-cl="${esc(o.id)}">✖ Cancel FD</button><button type="button" class="btn ghost" data-rn="${esc(o.id)}">🔁 Renew principal</button><button type="button" class="btn ghost" data-rw="${esc(o.id)}">🔁 Renew + interest</button>`:''}<button type="button" class="btn ghost" data-dl="${esc(o.id)}">Delete</button></div></div>`;
   $('#modal').classList.remove('hide');applyLang();
 }
 $('#list').addEventListener('click',e=>{
@@ -494,8 +579,20 @@ $('#list').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-
     if(dx<0)openDetail(card.dataset.open);
     else{const o=fds.find(x=>String(x.id)===card.dataset.open);if(o){o.certGot=!o.certGot;persist();render()}}
     setTimeout(()=>{swiped=0},350)}}},{passive:true});
+/* a11y: move focus into a dialog on open, restore it on close */
+(function(){
+  const m=document.getElementById('modal');if(!m||!window.MutationObserver)return;let last=null;
+  new MutationObserver(()=>{
+    const open=!m.classList.contains('hide');
+    if(open){
+      if(!m.contains(document.activeElement))last=document.activeElement;
+      const f=m.querySelector('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea,[tabindex]');
+      if(f&&!m.contains(document.activeElement))try{f.focus({preventScroll:true})}catch(e){}
+    }else if(last){try{last.focus&&last.focus({preventScroll:true})}catch(e){}last=null}
+  }).observe(m,{attributes:true,attributeFilter:['class']});
+})();
 $('#modal').addEventListener('click',e=>{
-  if(e.target.id==='modal'||e.target.id==='mx'){closeModal();return}
+  if(e.target.id==='modal'||e.target.closest('[data-close]')){closeModal();return}
   const ck=e.target.closest('[data-cmpck]');if(ck){const i=+ck.dataset.cmpck;
     if(ck.checked){if(CMP.size>=3){ck.checked=false;$('#cmpOut').innerHTML='<div class="note">Maximum 3 FDs.</div>';return}CMP.add(i)}
     else CMP.delete(i);return}
@@ -579,8 +676,9 @@ $('#exJ').onclick=async()=>{
 };
 $('#file').onchange=e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(f.size>8*1024*1024){notify('That file is larger than 8 MB. Export a fresh backup and try again.',true,7000);return}
   const isJ=/\.json$/i.test(f.name),rd=new FileReader(),key=o=>o.src?'id|'+o.src:fkey(o);
-  const merge=(arr,rows)=>{const have=new Set(arr.flatMap(o=>[fkey(o),'id|'+(o.src||o.id)]));let a=0,dd=0,bad=0;rows.forEach((r,i)=>{const o=norm(r);if(!o){bad++;return}if(have.has(key(o))||have.has(fkey(o))){dd++;return}have.add(key(o));have.add(fkey(o));o.id=Date.now()+i+Math.floor(Math.random()*1e4);arr.push(o);
+  const MAXROWS=20000;const merge=(arr,rows0)=>{const rows=rows0.slice(0,MAXROWS);if(rows0.length>MAXROWS)notify('Only the first '+MAXROWS+' rows were imported.',true,8000);const have=new Set(arr.flatMap(o=>[fkey(o),'id|'+(o.src||o.id)]));let a=0,dd=0,bad=0;rows.forEach((r,i)=>{const o=norm(r);if(!o){bad++;return}if(have.has(key(o))||have.has(fkey(o))){dd++;return}have.add(key(o));have.add(fkey(o));o.id=Date.now()+i+Math.floor(Math.random()*1e4);arr.push(o);
     if(r.certFile&&typeof r.certFile.b64==='string'&&o.certFile)idbPut(String(o.id),{name:o.certFile.name,mime:o.certFile.mime,size:o.certFile.size,blob:b64ToBlob(r.certFile.b64,o.certFile.mime)}).catch(()=>{});a++});return{a,dd,bad}};
   rd.onload=()=>{try{
     let T={a:0,dd:0,bad:0};
@@ -644,7 +742,7 @@ function remember(o){
 }
 function renderQuick(){
   $('#banks').innerHTML=BANKS.map(b=>`<option value="${esc(b.n)}">`).join('');
-  $('#quick').innerHTML=(LAST||BANKS.length)?`<div class="card"><b>⚡ Quick entry</b>${LAST?`<div class="row ev"><div class="sub"><span>Last entry:</span> <b>${esc(LAST.bank)}</b> · ${NPR(LAST.P)} · ${LAST.r}%</div><button class="btn ghost" id="useLast" style="width:auto;padding:6px 12px">↻ Use &amp; edit</button></div>`:''}${BANKS.length?`<div class="chips">${BANKS.slice(0,8).map((b,i)=>`<span class="chip" data-bk="${i}">${esc(b.n)} · ${b.r}%</span>`).join('')}</div>`:''}</div>`:'';
+  $('#quick').innerHTML=(LAST||BANKS.length)?`<div class="card"><b>⚡ Quick entry</b>${LAST?`<div class="row ev"><div class="sub"><span>Last entry:</span> <b>${esc(LAST.bank)}</b> · ${NPR(LAST.P)} · ${LAST.r}%</div><button type="button" class="btn ghost" id="useLast" style="width:auto;padding:6px 12px">↻ Use &amp; edit</button></div>`:''}${BANKS.length?`<div class="chips">${BANKS.slice(0,8).map((b,i)=>`<span class="chip" data-bk="${i}">${esc(b.n)} · ${b.r}%</span>`).join('')}</div>`:''}</div>`:'';
 }
 $('#quick').addEventListener('click',e=>{
   if(e.target.id==='useLast'&&LAST){setForm({...LAST,start:iso(new Date())});setEdit(null);return}
@@ -658,11 +756,11 @@ function yearInfo(y){const a=bs2adISO(y,1,1),b=y+1<Y0+BSD.length?bs2adISO(y+1,1,
 function renderSet(){
   const cur=ad2bs(iso(day0())),cy=cur?cur.y:2083,ok=MLOK;MLOK=0;
   $('#settings').innerHTML=`<div class="card"><b>Month lengths</b><div class="note">BS month lengths change every year. Correct the previous, current and next year here if the official patro differs from the built-in data. Keep each year’s total at its official length (365 or 366), otherwise later dates shift. Saved FDs keep their AD dates and every schedule is recalculated.</div></div>`
-  +[cy-1,cy,cy+1].filter(y=>y>=Y0&&y<Y0+BSD.length).map(y=>`<div class="card"><b>Month lengths for BS ${y}${BSOV[y]?' <span class="tag">edited</span>':''}</b><div class="row" style="margin-top:10px;gap:8px"><input id="ml${y}" value="${BSD[y-Y0].join(',')}" inputmode="numeric" style="flex:1;min-width:0"><button class="btn ghost" data-mls="${y}" style="width:auto;padding:10px 14px">Save</button><button class="btn ghost" data-mlr="${y}" style="width:auto;padding:10px 14px">Reset</button></div><div class="note" id="mn${y}"${ok===y?' style="color:var(--ok)"':''}>${ok===y?'✓ Saved. All schedules recalculated.':'12 comma-separated values (29–32), Baisakh to Chaitra. Edit if the official table differs from the built-in data.'}</div><div class="note" style="margin-top:2px">${yearInfo(y)}</div></div>`).join('')
-  +`<div class="card"><b>Import official calendar</b><div class="note">Paste the full BS month-length table, one year per line (for example <b>2083: 31,31,32,31,31,31,30,29,30,29,30,30</b>), or upload a .txt, .csv or .json file. Include every year from 2070 so dates stay aligned. This replaces the built-in lengths for the years found.</div><textarea id="calT" rows="5" placeholder="2082: 31,31,32,...&#10;2083: 31,31,32,..." style="width:100%;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);font:13px ui-monospace,monospace"></textarea><div class="row" style="margin-top:8px;gap:8px"><input type="file" id="calF" accept=".txt,.csv,.json" style="flex:1;min-width:0;font-size:13px"><button class="btn ghost" data-calimp="1" style="width:auto;padding:10px 14px">Import</button><button class="btn ghost" data-calrst="1" style="width:auto;padding:10px 14px">Reset all years</button></div>${(()=>{const c=CALMSG;CALMSG='';return `<div class="note" id="calM"${c?' style="color:var(--ok)"':''}>${c}</div>`})()}</div>`
+  +[cy-1,cy,cy+1].filter(y=>y>=Y0&&y<Y0+BSD.length).map(y=>`<div class="card"><b>Month lengths for BS ${y}${BSOV[y]?' <span class="tag">edited</span>':''}</b><div class="row" style="margin-top:10px;gap:8px"><input id="ml${y}" value="${BSD[y-Y0].join(',')}" inputmode="numeric" style="flex:1;min-width:0" aria-label="ml${y}"><button type="button" class="btn ghost" data-mls="${y}" style="width:auto;padding:10px 14px">Save</button><button type="button" class="btn ghost" data-mlr="${y}" style="width:auto;padding:10px 14px">Reset</button></div><div class="note" id="mn${y}"${ok===y?' style="color:var(--ok)"':''}>${ok===y?'✓ Saved. All schedules recalculated.':'12 comma-separated values (29–32), Baisakh to Chaitra. Edit if the official table differs from the built-in data.'}</div><div class="note" style="margin-top:2px">${yearInfo(y)}</div></div>`).join('')
+  +`<div class="card"><b>Import official calendar</b><div class="note">Paste the full BS month-length table, one year per line (for example <b>2083: 31,31,32,31,31,31,30,29,30,29,30,30</b>), or upload a .txt, .csv or .json file. Include every year from 2070 so dates stay aligned. This replaces the built-in lengths for the years found.</div><textarea id="calT" rows="5" placeholder="2082: 31,31,32,...&#10;2083: 31,31,32,..." style="width:100%;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);font:13px ui-monospace,monospace" aria-label="2082: 31,31,32,...&amp;#10;2083: 31,31,32,..."></textarea><div class="row" style="margin-top:8px;gap:8px"><input type="file" id="calF" accept=".txt,.csv,.json" style="flex:1;min-width:0;font-size:13px" aria-label="calF"><button type="button" class="btn ghost" data-calimp="1" style="width:auto;padding:10px 14px">Import</button><button type="button" class="btn ghost" data-calrst="1" style="width:auto;padding:10px 14px">Reset all years</button></div>${(()=>{const c=CALMSG;CALMSG='';return `<div class="note" id="calM"${c?' style="color:var(--ok)"':''}>${c}</div>`})()}</div>`
   +`<div class="card"><b>Saved banks</b>${BANKS.length?`<div class="chips">${BANKS.map((b,i)=>`<span class="chip">${esc(b.n)} · ${b.r}% <span data-bd="${i}">✕</span></span>`).join('')}</div>`:''}${BANKS.filter(b=>b.hist&&b.hist.length).map(b=>`<div class="note" style="margin-top:6px"><b>${esc(b.n)}</b> rate history: ${[...b.hist].reverse().map(h=>h.r+'% ('+h.d+')').join(' → ')}</div>`).join('')}<div class="note">Banks are remembered automatically when you save an FD, with the rate, holder, tag and TDS you used. Rate changes are tracked in the history line above. They appear as quick-entry chips and bank suggestions.</div></div>`
   +(()=>{let lb='';try{lb=localStorage.getItem('fd-lastbk')||''}catch(e){}const days=lb?Math.floor((Date.now()-pd(lb))/864e5):null;
-    return`<div class="card"><b>Backup</b><div class="note">Last JSON backup: ${lb?lb+' ('+days+' day'+(days===1?'':'s')+' ago)':'<b style="color:var(--acc)">never</b>'}. Export regularly — data lives only in this browser.${certStats().n?' <b>'+certStats().n+' certificate file(s)</b> ('+(certStats().b/1024).toFixed(0)+' KB) are stored in IndexedDB and included in the JSON backup.':''}</div><button class="btn ghost" data-bkexp="1" style="margin-top:10px">⬇ Export JSON backup</button></div>`})();
+    return`<div class="card"><b>Backup</b><div class="note">Last JSON backup: ${lb?lb+' ('+days+' day'+(days===1?'':'s')+' ago)':'<b style="color:var(--acc)">never</b>'}. Export regularly — data lives only in this browser.${certStats().n?' <b>'+certStats().n+' certificate file(s)</b> ('+(certStats().b/1024).toFixed(0)+' KB) are stored in IndexedDB and included in the JSON backup.':''}</div><button type="button" class="btn ghost" data-bkexp="1" style="margin-top:10px">⬇ Export JSON backup</button></div>`})();
 }
 function applyMonths(y,v){
   const keep=getStart();
@@ -715,7 +813,7 @@ const fqOf=o=>o.freq==='q'?'Bank quarter-end':o.freq==='0'?'At maturity':o.freq=
 function summaryText(o){const c=calc(o);return '🏦 '+o.bank+(o.tag?' ('+o.tag+')':'')+'\nPrincipal: '+NPR(o.P)+'\nRate: '+o.r+'% p.a. · '+o.months+' months\nStart: '+dtxt(pd(o.start))+'\nMaturity: '+dtxt(c.end)+'\nInterest: '+fqOf(o)+(o.mode==='compound'?' (compounded)':' (paid out)')+'\nNet interest (after '+o.tds+'% TDS): '+NPR(c.net)+'\nTotal at maturity: '+NPR(c.total)+'\n— FD Manager Nepal'}
 function allText(){const A=fds.filter(o=>!o.closed&&!o.renewed);if(!A.length)return 'No active fixed deposits.';let P=0,N=0;const L=A.map(o=>{const c=calc(o);P+=o.P;N+=c.net;return '• '+o.bank+(o.tag?' ('+o.tag+')':'')+': '+NPR(o.P)+' @ '+o.r+'% — matures '+dtxt(c.end)});return '🏦 My fixed deposits ('+A.length+')\n'+L.join('\n')+'\nTotal principal: '+NPR(P)+'\nNet interest: '+NPR(N)+'\nTotal at maturity: '+NPR(P+N)+'\n— FD Manager Nepal'}
 function shareSheet(t){
-  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>📤 <span>Share summary</span></b><button class="btn ghost" id="mx" style="width:auto;padding:6px 12px">✕</button></div><textarea id="shT" rows="10" readonly style="width:100%;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);font:14px/1.45 inherit;font-family:inherit"></textarea><div class="acts" style="margin-top:12px">${navigator.share?'<button class="btn ghost" data-shn="1">📤 Share</button>':''}<button class="btn ghost" data-cp="1">📋 Copy</button><button class="btn ghost" data-sv="1">⬇ Save .txt</button></div><div class="note" id="shM"></div></div>`;
+  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>📤 <span>Share summary</span></b><button type="button" class="btn ghost" data-close="1" style="width:auto;padding:6px 12px">✕</button></div><textarea id="shT" rows="10" readonly style="width:100%;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);font:14px/1.45 inherit;font-family:inherit" aria-label="shT"></textarea><div class="acts" style="margin-top:12px">${navigator.share?'<button type="button" class="btn ghost" data-shn="1">📤 Share</button>':''}<button type="button" class="btn ghost" data-cp="1">📋 Copy</button><button type="button" class="btn ghost" data-sv="1">⬇ Save .txt</button></div><div class="note" id="shM"></div></div>`;
   $('#shT').value=t;$('#shT').dataset.fn='fd-report-'+iso(new Date())+'.txt';$('#modal').classList.remove('hide');applyLang();
 }
 $('#shAll').onclick=()=>{if(!fds.length)return msg('No records to share.');shareSheet(allText())};
@@ -723,10 +821,10 @@ $('#shAll').onclick=()=>{if(!fds.length)return msg('No records to share.');share
 /* premature withdrawal: daily accrual at FD rate, penalty on interest, then TDS */
 function openEarly(id){
   const o=fds.find(x=>String(x.id)===String(id));if(!o||o.closed)return;
-  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>⚡ Close early · ${esc(o.bank)}</b><button class="btn ghost" id="mx" style="width:auto;padding:6px 12px">✕</button></div>
-   <div class="grid" style="margin-top:12px"><div><label>Closure date</label><input type="date" id="eDate" value="${iso(day0())}"></div><div><label>Penalty on interest (%)</label><input id="ePen" type="number" inputmode="decimal" step="0.1" min="0" max="100" value="1"></div></div>
+  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>⚡ Close early · ${esc(o.bank)}</b><button type="button" class="btn ghost" data-close="1" style="width:auto;padding:6px 12px">✕</button></div>
+   <div class="grid" style="margin-top:12px"><div><label for="eDate">Closure date</label><input type="date" id="eDate" value="${iso(day0())}" aria-label="Closure date"></div><div><label for="ePen">Penalty on interest (%)</label><input id="ePen" type="number" inputmode="decimal" step="0.1" min="0" max="100" value="1" aria-label="Penalty on interest (%)"></div></div>
    <div class="res" id="eRes" style="margin-top:12px"></div>
-   <div class="acts"><button class="btn" id="eGo">Record early closure</button></div>
+   <div class="acts"><button type="button" class="btn" id="eGo">Record early closure</button></div>
    <div class="note">Interest accrues daily: Principal × ${o.r}% ÷ 365 × days (actual days). Penalty is deducted from interest, then ${o.tds}% TDS applies. This settles the FD as closed.</div></div>`;
   $('#modal').classList.remove('hide');applyLang();
   const calcE=()=>{const ds=$('#eDate').value,pen=Math.min(100,Math.max(0,parseFloat($('#ePen').value)||0));
@@ -764,12 +862,12 @@ function tdsText(){
 let CMP=new Set();
 function openCmp(){
   const act=fds.map((o,i)=>({o,i})).filter(z=>!z.o.closed&&!z.o.renewed);
-  if(act.length<2){alert('Add at least two active FDs to compare.');return}
+  if(act.length<2){notify('Add at least two active FDs to compare.',true);return}
   CMP.clear();
-  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>⚖️ Compare FDs</b><button class="btn ghost" id="mx" style="width:auto;padding:6px 12px">✕</button></div>
+  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>⚖️ Compare FDs</b><button type="button" class="btn ghost" data-close="1" style="width:auto;padding:6px 12px">✕</button></div>
    <div class="note" style="margin-top:8px">Pick up to 3 active FDs.</div>
-   ${act.map(z=>`<label style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer"><input type="checkbox" data-cmpck="${z.i}" style="width:auto"><span><b>${esc(z.o.bank)}</b> <span class="sub">${esc(z.o.holder||'')} · ${NPR(z.o.P)} · ${z.o.r}% · ${z.o.months} mo</span></span></label>`).join('')}
-   <div class="acts"><button class="btn" id="cmpGo" data-cmpgo="1">Compare</button></div><div id="cmpOut"></div></div>`;
+   ${act.map(z=>`<label style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer"><input type="checkbox" data-cmpck="${z.i}" style="width:auto" aria-label="Field"><span><b>${esc(z.o.bank)}</b> <span class="sub">${esc(z.o.holder||'')} · ${NPR(z.o.P)} · ${z.o.r}% · ${z.o.months} mo</span></span></label>`).join('')}
+   <div class="acts"><button type="button" class="btn" id="cmpGo" data-cmpgo="1">Compare</button></div><div id="cmpOut"></div></div>`;
   $('#modal').classList.remove('hide');applyLang();
 }
 function cmpRender(){
@@ -791,20 +889,20 @@ function cmpRender(){
 /* bulk edit TDS and/or tag across selected FDs */
 function openBulk(){
   const tags=[...new Set(fds.map(o=>o.tag).filter(Boolean))];
-  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>🧮 Bulk edit</b><button class="btn ghost" id="mx" style="width:auto;padding:6px 12px">✕</button></div>
-   <label style="margin-top:12px">Apply to</label><select id="bScope"><option value="active">All active FDs</option><option value="all">All FDs (incl. closed / renewed)</option>${tags.map(t=>`<option value="tag:${esc(t)}">Tag: ${esc(t)}</option>`).join('')}</select>
-   <div class="grid" style="margin-top:12px"><div><label>TDS % (blank = unchanged)</label><input id="bTds" type="number" inputmode="decimal" step="0.1" min="0" max="100" placeholder="e.g. 5"></div><div><label>New tag (blank = unchanged)</label><input id="bTag" list="tags" placeholder="e.g. Retirement"></div><div><label>Certificate status</label><select id="bCert"><option value="">Unchanged</option><option value="yes">Mark received</option><option value="no">Mark pending</option></select></div></div>
-   <div class="acts"><button class="btn" id="bGo" data-bgo="1">Apply</button></div><div class="note" id="bMsg"></div></div>`;
+  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>🧮 Bulk edit</b><button type="button" class="btn ghost" data-close="1" style="width:auto;padding:6px 12px">✕</button></div>
+   <label style="margin-top:12px">Apply to</label><select id="bScope" aria-label="bScope"><option value="active">All active FDs</option><option value="all">All FDs (incl. closed / renewed)</option>${tags.map(t=>`<option value="tag:${esc(t)}">Tag: ${esc(t)}</option>`).join('')}</select>
+   <div class="grid" style="margin-top:12px"><div><label for="bTds">TDS % (blank = unchanged)</label><input id="bTds" type="number" inputmode="decimal" step="0.1" min="0" max="100" placeholder="e.g. 5" aria-label="TDS % (blank = unchanged)"></div><div><label for="bTag">New tag (blank = unchanged)</label><input id="bTag" list="tags" placeholder="e.g. Retirement" aria-label="New tag (blank = unchanged)"></div><div><label for="bCert">Certificate status</label><select id="bCert" aria-label="Certificate status"><option value="">Unchanged</option><option value="yes">Mark received</option><option value="no">Mark pending</option></select></div></div>
+   <div class="acts"><button type="button" class="btn" id="bGo" data-bgo="1">Apply</button></div><div class="note" id="bMsg"></div></div>`;
   $('#modal').classList.remove('hide');applyLang();
 }
-function bulkApply(){
+async function bulkApply(){
   const sc=$('#bScope').value,tds=$('#bTds').value.trim(),tg=$('#bTag').value.trim(),cs=$('#bCert').value,m=$('#bMsg');
   m.style.color='var(--mut)';
   let tdsN=null;if(tds!==''){tdsN=parseFloat(tds);if(!(tdsN>=0&&tdsN<=100)){m.textContent='TDS must be between 0 and 100.';m.style.color='var(--acc)';return}}
   if(tds===''&&!tg&&!cs){m.textContent='Enter a TDS %, a new tag or a certificate status to apply.';return}
   const sel=fds.filter(o=>sc==='all'||(sc==='active'?!o.closed&&!o.renewed:sc.indexOf('tag:')===0?o.tag===sc.slice(4):false));
   if(!sel.length){m.textContent='No matching FDs.';return}
-  if(!confirm('Apply to '+sel.length+' FD(s)?'))return;
+  if(!(await ask('Apply these changes to '+sel.length+' FD(s)?','Apply','Cancel')))return;
   sel.forEach(o=>{if(tdsN!==null)o.tds=tdsN;if(tg)o.tag=tg;if(cs==='yes')o.certGot=true;else if(cs==='no')o.certGot=false});
   persist();render();m.style.color='var(--ok)';m.textContent='Updated '+sel.length+' FD(s).';
 }
@@ -848,27 +946,27 @@ async function handleCertFile(input,id){
   const isPdf=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name);
   let out=null;
   if(isPdf){
-    if(f.size>700*1024){alert('PDF is over 700 KB. Please compress or screenshot it as an image instead (images are auto-compressed to ~100 KB).');return}
+    if(f.size>700*1024){notify('PDF is over 700 KB. Compress it or upload a photo instead (images are auto-compressed to ~100 KB).',true,7000);return}
     out={name:f.name,mime:'application/pdf',b64:await fileToB64(f),size:f.size};
   }else{
     out=await shrinkImage(f);
-    if(!out){alert('Could not read that image.');return}
+    if(!out){notify('Could not read that image — try a JPG or PNG.',true);return}
   }
   const meta={name:out.name,mime:out.mime,size:out.size};
   try{await idbPut(String(o.id),{name:meta.name,mime:meta.mime,size:meta.size,blob:b64ToBlob(out.b64,out.mime)});o.certFile=meta}
   catch(e){o.certFile={...meta,b64:out.b64}}
   o.certGot=true;persist();render();openCert(id);
-  }catch(e){alert('Could not process that file.')}
+  }catch(e){notify('Could not process that file.',true)}
 }
 function openCert(id){
   const o=fds.find(x=>String(x.id)===String(id));if(!o)return;
   const cf=o.certFile;
-  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>📜 Certificate · ${esc(o.bank)}</b><button class="btn ghost" id="mx" style="width:auto;padding:6px 12px">✕</button></div>
-   <div class="al ${o.certGot?'':'i'}" style="margin-top:12px"><div class="row"><div><b>${o.certGot?'✓ Certificate received':'⏳ Certificate pending'}</b><div class="sub">${cf?esc(cf.name)+' · '+(cf.size/1024).toFixed(0)+' KB':'No file uploaded yet'}</div></div><button class="btn ghost" data-cgot="${o.id}" style="width:auto;padding:6px 12px">${o.certGot?'Mark pending':'Mark received'}</button></div></div>
-   <div class="grid" style="margin-top:12px"><div><label>Certificate / FD no</label><input id="cNo" value="${esc(o.cert||'')}" placeholder="e.g. 123456"></div></div>
-   <div class="acts" style="margin-top:12px"><button class="btn" data-csave="${o.id}">Save certificate no</button></div>
-   <div class="acts" style="margin-top:8px"><button class="btn ghost" id="cCam">📷 Camera</button><button class="btn ghost" id="cPic">🖼️ Image / PDF</button>${cf?`<button class="btn ghost" data-cdl="${o.id}">⬇ Download</button><button class="btn ghost" data-crm="${o.id}">🗑 Remove file</button>`:''}</div>
-   <input type="file" id="certCam" accept="image/*" capture="environment" class="hide"><input type="file" id="certPic" accept="image/*,application/pdf" class="hide">
+  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>📜 Certificate · ${esc(o.bank)}</b><button type="button" class="btn ghost" data-close="1" style="width:auto;padding:6px 12px">✕</button></div>
+   <div class="al ${o.certGot?'':'i'}" style="margin-top:12px"><div class="row"><div><b>${o.certGot?'✓ Certificate received':'⏳ Certificate pending'}</b><div class="sub">${cf?esc(cf.name)+' · '+(cf.size/1024).toFixed(0)+' KB':'No file uploaded yet'}</div></div><button type="button" class="btn ghost" data-cgot="${esc(o.id)}" style="width:auto;padding:6px 12px">${o.certGot?'Mark pending':'Mark received'}</button></div></div>
+   <div class="grid" style="margin-top:12px"><div><label for="cNo">Certificate / FD no</label><input id="cNo" value="${esc(o.cert||'')}" placeholder="e.g. 123456" aria-label="Certificate / FD no"></div></div>
+   <div class="acts" style="margin-top:12px"><button type="button" class="btn" data-csave="${esc(o.id)}">Save certificate no</button></div>
+   <div class="acts" style="margin-top:8px"><button type="button" class="btn ghost" id="cCam">📷 Camera</button><button type="button" class="btn ghost" id="cPic">🖼️ Image / PDF</button>${cf?`<button type="button" class="btn ghost" data-cdl="${esc(o.id)}">⬇ Download</button><button type="button" class="btn ghost" data-crm="${esc(o.id)}">🗑 Remove file</button>`:''}</div>
+   <input type="file" id="certCam" accept="image/*" capture="environment" class="hide" aria-label="certCam"><input type="file" id="certPic" accept="image/*,application/pdf" class="hide" aria-label="certPic">
    <div class="note">Photos are compressed to ~100 KB automatically. PDFs up to 700 KB are kept as-is. Files are stored inside the FD record and included in JSON backups — export a backup to keep a copy.</div></div>`;
   $('#modal').classList.remove('hide');applyLang();
   $('#certCam').onchange=e=>handleCertFile(e.target,id);
@@ -887,7 +985,7 @@ function alertList(){
 function alertHTML(a){
   const{o,c,dl,lv}=a,ic={m:'⏳',f:'🚨',r:'⚠️',i:'🔔'}[lv];
   const msg=lv==='m'?`<span>Matured on</span> ${dstr(c.end)} — <span>renew or cancel?</span>`:`<span>Matures in</span> ${dl} <span>days</span> · ${dstr(c.end)}`;
-  return `<div class="al ${lv}"><div class="row"><div><b>${ic} ${esc(o.bank)}${o.tag?` <span class="tag">${esc(o.tag)}</span>`:''}</b><div class="sub">${msg}${lv==='m'?renewTip(o):''}</div></div><b>${NPR(c.total)}</b></div>${lv==='i'?'':`<div class="acts" style="margin-top:10px"><button class="btn ghost" data-rn="${o.id}">🔁 Renew</button>${lv==='m'?`<button class="btn ghost" data-rw="${o.id}">🔁 Renew + interest</button><button class="btn ghost" data-cl="${o.id}">✖ Cancel FD</button>`:''}</div>`}</div>`;
+  return `<div class="al ${lv}"><div class="row"><div><b>${ic} ${esc(o.bank)}${o.tag?` <span class="tag">${esc(o.tag)}</span>`:''}</b><div class="sub">${msg}${lv==='m'?renewTip(o):''}</div></div><b>${NPR(c.total)}</b></div>${lv==='i'?'':`<div class="acts" style="margin-top:10px"><button type="button" class="btn ghost" data-rn="${esc(o.id)}">🔁 Renew</button>${lv==='m'?`<button type="button" class="btn ghost" data-rw="${esc(o.id)}">🔁 Renew + interest</button><button type="button" class="btn ghost" data-cl="${esc(o.id)}">✖ Cancel FD</button>`:''}</div>`}</div>`;
 }
 function renderAlerts(){$('#alerts').innerHTML=alertList().map(alertHTML).join('')}
 function cancelFD(id,b){
@@ -900,7 +998,7 @@ function dailyPopup(){
   const t=iso(new Date());let a='';try{a=localStorage.getItem('fd-ack')}catch(e){}if(a===t)return;
   const U=alertList().filter(x=>x.lv==='f'||x.lv==='m');if(!U.length)return;
   try{localStorage.setItem('fd-ack',t)}catch(e){}
-  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b style="font-size:17px">🚨 <span>Action needed today</span></b><button class="btn ghost" id="mx" style="width:auto;padding:6px 12px">✕</button></div>${U.map(alertHTML).join('')}</div>`;
+  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b style="font-size:17px">🚨 <span>Action needed today</span></b><button type="button" class="btn ghost" data-close="1" style="width:auto;padding:6px 12px">✕</button></div>${U.map(alertHTML).join('')}</div>`;
   $('#modal').classList.remove('hide');applyLang();
 }
 /* ---------- v7: quick add/edit, reports, smart features ---------- */
@@ -921,19 +1019,19 @@ function parseQuick(s){
   return out;
 }
 function openQA(){
-  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>⚡ Quick add</b><button class="btn ghost" id="mx" style="width:auto;padding:6px 12px">✕</button></div>
+  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>⚡ Quick add</b><button type="button" class="btn ghost" data-close="1" style="width:auto;padding:6px 12px">✕</button></div>
    <div class="grid" style="margin-top:12px">
-    <div class="full"><label>Paste description (optional)</label><input id="qaTxt" placeholder="e.g. Nabil 5 lakh 9.5% 2 years quarterly"></div>
-    <div class="full"><button class="btn ghost" id="qaParse" style="margin-top:0">✨ Parse text</button></div>
+    <div class="full"><label for="qaTxt">Paste description (optional)</label><input id="qaTxt" placeholder="e.g. Nabil 5 lakh 9.5% 2 years quarterly" aria-label="Paste description (optional)"></div>
+    <div class="full"><button type="button" class="btn ghost" id="qaParse" style="margin-top:0">✨ Parse text</button></div>
     ${TPL.length?`<div class="full chips" style="margin-top:0">${TPL.map((t,i)=>`<span class="chip" data-qat="${i}">${esc(t.name)}</span>`).join('')}</div>`:''}
-    <div class="full"><label>Bank / Institution</label><input id="qaBank" list="banks" autocomplete="off" placeholder="e.g. Nabil Bank"></div>
-    <div><label>Principal (रू)</label><input id="qaP" type="number" inputmode="decimal" placeholder="500000"></div>
-    <div><label>Rate (% p.a.)</label><input id="qaR" type="number" inputmode="decimal" step="0.01" placeholder="9"></div>
-    <div><label>Term (months)</label><input id="qaM" type="number" inputmode="numeric" placeholder="12"></div>
-    <div><label>Tag (optional)</label><input id="qaTag" list="tags" placeholder="e.g. Retirement"></div>
+    <div class="full"><label for="qaBank">Bank / Institution</label><input id="qaBank" list="banks" autocomplete="off" placeholder="e.g. Nabil Bank" aria-label="Bank / Institution"></div>
+    <div><label for="qaP">Principal (रू)</label><input id="qaP" type="number" inputmode="decimal" placeholder="500000" aria-label="Principal (रू)"></div>
+    <div><label for="qaR">Rate (% p.a.)</label><input id="qaR" type="number" inputmode="decimal" step="0.01" placeholder="9" aria-label="Rate (% p.a.)"></div>
+    <div><label for="qaM">Term (months)</label><input id="qaM" type="number" inputmode="numeric" placeholder="12" aria-label="Term (months)"></div>
+    <div><label for="qaTag">Tag (optional)</label><input id="qaTag" list="tags" placeholder="e.g. Retirement" aria-label="Tag (optional)"></div>
    </div>
    <div class="note">Defaults: start today, bank quarter-end payouts, 5% TDS, BS basis, paid out. Edit the FD afterwards for anything else.</div>
-   <div class="acts"><button class="btn" id="qaGo">Save FD</button><button class="btn ghost" id="qaMore">Open full form</button></div><div class="note" id="qaMsg"></div></div>`;
+   <div class="acts"><button type="button" class="btn" id="qaGo">Save FD</button><button type="button" class="btn ghost" id="qaMore">Open full form</button></div><div class="note" id="qaMsg"></div></div>`;
   $('#modal').classList.remove('hide');applyLang();
   let qfr='q';
   $('#qaParse').onclick=()=>{const p=parseQuick($('#qaTxt').value),qm=$('#qaMsg');
@@ -942,10 +1040,10 @@ function openQA(){
   $('#modal').querySelectorAll('[data-qat]').forEach(c=>c.onclick=()=>{const t=TPL[+c.dataset.qat];if(!t)return;
     $('#qaBank').value=t.bank||'';$('#qaP').value=t.P||'';$('#qaR').value=t.r||'';$('#qaM').value=t.months||'';$('#qaTag').value=t.tag||'';if(t.freq)qfr=t.freq;$('#qaMsg').textContent='Template applied.';$('#qaMsg').style.color='var(--ok)'});
   $('#qaMore').onclick=()=>{closeModal();$('.tabs button[data-t=add]').click();window.scrollTo(0,0)};
-  $('#qaGo').onclick=()=>{const bank=$('#qaBank').value.trim()||'Fixed deposit',P=parseFloat($('#qaP').value),r=parseFloat($('#qaR').value),months=parseInt($('#qaM').value),qm=$('#qaMsg');
+  $('#qaGo').onclick=async()=>{const bank=$('#qaBank').value.trim()||'Fixed deposit',P=parseFloat($('#qaP').value),r=parseFloat($('#qaR').value),months=parseInt($('#qaM').value),qm=$('#qaMsg');
     if(!(P>0)||!(r>=0)||!(months>=1)){qm.style.color='var(--acc)';qm.textContent='Enter principal, rate and term.';return}
     const o={bank,holder:'',P,r,months,start:iso(day0()),remind:true,tag:($('#qaTag').value||'').trim(),tds:5,mode:'payout',basis:'bs',freq:qfr,f:qfr==='q'?3:qfr==='c'?2:parseInt(qfr)||0,cert:'',branch:'',nominee:''};
-    if(fds.some(x=>dupKey(x)===dupKey(o))&&!confirm('An identical FD is already saved. Save anyway?'))return;
+    if(fds.some(x=>dupKey(x)===dupKey(o))&&!(await ask('An identical FD is already saved. Save it anyway?','Save anyway','Cancel')))return;
     o.id=uid();fds.push(o);remember(o);persist();closeModal();render();msg('FD saved — open it to add certificate details, receipts or a tag.');
     setTimeout(()=>$('.tabs button[data-t=list]').click(),50)};
 }
@@ -954,12 +1052,12 @@ $('#rep').onclick=openReports;
 /* quick edit: principal / rate / tag only */
 function openQuickEdit(id){
   const o=fds.find(x=>String(x.id)===String(id));if(!o)return;
-  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>⚡ Quick edit · ${esc(o.bank)}</b><button class="btn ghost" id="mx" style="width:auto;padding:6px 12px">✕</button></div>
+  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>⚡ Quick edit · ${esc(o.bank)}</b><button type="button" class="btn ghost" data-close="1" style="width:auto;padding:6px 12px">✕</button></div>
    <div class="note" style="margin-top:8px">${esc(o.holder||'—')} · ${o.months} months · matures ${dstr(calc(o).end)}</div>
-   <div class="grid" style="margin-top:10px"><div><label>Principal (रू)</label><input id="qeP" type="number" inputmode="decimal" value="${o.P}"></div>
-   <div><label>Rate (% p.a.)</label><input id="qeR" type="number" inputmode="decimal" step="0.01" value="${o.r}"></div>
-   <div class="full"><label>Tag</label><input id="qeTag" list="tags" value="${esc(o.tag||'')}"></div></div>
-   <div class="acts"><button class="btn" data-qego="${o.id}">Save changes</button><button class="btn ghost" id="qeFull">✏️ Full edit</button></div></div>`;
+   <div class="grid" style="margin-top:10px"><div><label for="qeP">Principal (रू)</label><input id="qeP" type="number" inputmode="decimal" value="${o.P}" aria-label="Principal (रू)"></div>
+   <div><label for="qeR">Rate (% p.a.)</label><input id="qeR" type="number" inputmode="decimal" step="0.01" value="${o.r}" aria-label="Rate (% p.a.)"></div>
+   <div class="full"><label for="qeTag">Tag</label><input id="qeTag" list="tags" value="${esc(o.tag||'')}" aria-label="Tag"></div></div>
+   <div class="acts"><button type="button" class="btn" data-qego="${esc(o.id)}">Save changes</button><button type="button" class="btn ghost" id="qeFull">✏️ Full edit</button></div></div>`;
   $('#modal').classList.remove('hide');applyLang();
   $('#qeFull').onclick=()=>{closeModal();editFD(o.id)};
 }
@@ -1028,9 +1126,9 @@ function repMatured(){
 }
 function repText(k){return k==='register'?repRegister():k==='payouts'?repPayouts():k==='ladder'?repLadder():k==='certs'?repCerts():k==='matured'?repMatured():repPortfolio()}
 function openReports(){
-  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>📊 Reports</b><button class="btn ghost" id="mx" style="width:auto;padding:6px 12px">✕</button></div>
+  $('#modal').innerHTML=`<div class="sheet"><div class="row"><b>📊 Reports</b><button type="button" class="btn ghost" data-close="1" style="width:auto;padding:6px 12px">✕</button></div>
    <div class="note" style="margin-top:8px">Text reports — copy, share or save as .txt for records and CA filing.</div>
-   <div class="acts" style="flex-direction:column">${[['register','📋 FD register — all deposits'],['payouts','📅 Payout calendar — next 12 BS months'],['ladder','🪜 Maturity ladder — principal by quarter'],['certs','🪪 Certificate tracker'],['matured','🗂️ Matured / closed register (audit)'],['portfolio','💼 Portfolio summary one-pager']].map(x=>`<button class="btn ghost" data-rep="${x[0]}" style="text-align:left">${x[1]}</button>`).join('')}</div></div>`;
+   <div class="acts" style="flex-direction:column">${[['register','📋 FD register — all deposits'],['payouts','📅 Payout calendar — next 12 BS months'],['ladder','🪜 Maturity ladder — principal by quarter'],['certs','🪪 Certificate tracker'],['matured','🗂️ Matured / closed register (audit)'],['portfolio','💼 Portfolio summary one-pager']].map(x=>`<button type="button" class="btn ghost" data-rep="${x[0]}" style="text-align:left">${x[1]}</button>`).join('')}</div></div>`;
   $('#modal').classList.remove('hide');applyLang();
 }
 /* ---------- smart features ---------- */
@@ -1050,13 +1148,13 @@ function goalCard(){
   const sum={};fds.forEach(o=>{if(!o.closed&&!o.renewed&&o.tag)sum[o.tag]=(sum[o.tag]||0)+o.P});
   return`<div class="card"><b>🎯 Goal progress</b><div class="note">FD principal per tag vs. target. Enter a target below any tag to track progress.</div>${tags.map(t=>{const p=sum[t]||0,g=GOALS[t]||0,pc=g?Math.min(100,p/g*100):0;
     return`<div class="hb"><div class="row"><span>${esc(t)}</span><b>${NPR(p)}${g?' / '+NPR(g):''}</b></div>${g?`<div class="bar"><i style="width:${pc}%"></i></div><div class="note" style="margin:2px 0 0">${pc.toFixed(0)}% of goal</div>`:''}
-    <div class="row" style="margin-top:4px;gap:6px"><input data-gt="${esc(t)}" type="number" inputmode="decimal" placeholder="Target रू" value="${g||''}" style="flex:1;min-width:0;padding:7px 9px;font-size:13px"><span class="note" style="margin:0">target</span></div></div>`}).join('')}</div>`;
+    <div class="row" style="margin-top:4px;gap:6px"><input data-gt="${esc(t)}" type="number" inputmode="decimal" placeholder="Target रू" value="${esc(g||'')}" style="flex:1;min-width:0;padding:7px 9px;font-size:13px" aria-label="Target रू"><span class="note" style="margin:0">target</span></div></div>`}).join('')}</div>`;
 }
 function taxWatchCard(){
   const th=parseFloat(localStorage.getItem('fd-tdsth'))||100000,h={};
   fds.forEach(o=>{if(o.closed||o.renewed)return;const k=o.holder||'—',z=h[k]||(h[k]={g:0,t:0,n:0});calc(o).rows.forEach(x=>{if(x.d<day0())return;z.g+=x.int;z.t+=x.t;z.n+=x.net})});
   const rows=Object.entries(h).sort((a,b)=>b[1].g-a[1].g);if(!rows.length)return'';
-  return`<div class="card"><b>🧾 Tax watch</b><div class="note">Projected interest per holder from today onward. Flag threshold: <input id="tdsTh" type="number" inputmode="decimal" value="${th}" style="width:110px;padding:5px 8px;font-size:13px;display:inline-block"> रू</div>
+  return`<div class="card"><b>🧾 Tax watch</b><div class="note">Projected interest per holder from today onward. Flag threshold: <input id="tdsTh" type="number" inputmode="decimal" value="${esc(th)}" style="width:110px;padding:5px 8px;font-size:13px;display:inline-block" aria-label="tdsTh"> रू</div>
   <div class="tw"><table style="min-width:300px"><tr><th>Holder</th><th>Gross</th><th>TDS</th><th>Net</th><th></th></tr>${rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${NPR(v.g)}</td><td>${NPR(v.t)}</td><td><b>${NPR(v.n)}</b></td><td>${v.g>th?'<span class="badge">Over threshold</span>':''}</td></tr>`).join('')}</table></div></div>`;
 }
 function rateCard(){
@@ -1064,12 +1162,12 @@ function rateCard(){
   fds.forEach(o=>{if(o.closed||o.renewed)return;const c=calc(o);if(c.end<=t0)return;const b=BANKS.find(x=>x.n.toLowerCase()===(o.bank||'').toLowerCase());if(!b)return;
     const cur=b.hist&&b.hist.length?b.hist[0].r:b.r;if(cur>o.r+0.2)rows.push({o,cur,d:Math.ceil((c.end-t0)/864e5)})});
   if(!rows.length)return'';
-  return`<div class="card"><b>📈 Rate opportunities</b><div class="note">Your FD rate vs the latest saved rate for the same bank. If the gap beats the early-closure penalty, exit and reinvest.</div>${rows.map(z=>`<div class="row ev"><div><b>${esc(z.o.bank)}</b><div class="sub">You: ${z.o.r}% · Bank now: ${z.cur}% · matures in ${z.d}d</div></div><button class="btn ghost" data-ratego="${z.o.id}" style="width:auto;padding:6px 12px">⚡ Compare exit</button></div>`).join('')}</div>`;
+  return`<div class="card"><b>📈 Rate opportunities</b><div class="note">Your FD rate vs the latest saved rate for the same bank. If the gap beats the early-closure penalty, exit and reinvest.</div>${rows.map(z=>`<div class="row ev"><div><b>${esc(z.o.bank)}</b><div class="sub">You: ${z.o.r}% · Bank now: ${z.cur}% · matures in ${z.d}d</div></div><button type="button" class="btn ghost" data-ratego="${esc(z.o.id)}" style="width:auto;padding:6px 12px">⚡ Compare exit</button></div>`).join('')}</div>`;
 }
 function certCard(){
   const t0=day0(),pend=fds.filter(o=>!o.certGot&&!o.closed&&!o.renewed&&(t0-pd(o.start))>21*864e5);
   if(!pend.length)return'';
-  return`<div class="card"><b>📜 Certificates pending</b><div class="note">FDs open for over 3 weeks without a marked certificate. Collect from the branch and upload a photo or PDF.</div>${pend.map(o=>`<div class="row ev"><div><b>${esc(o.bank)}</b><div class="sub">${esc(o.cert||'no FD no')} · opened ${dstr(pd(o.start))}</div></div><button class="btn ghost" data-certgo="${o.id}" style="width:auto;padding:6px 12px">📜 Update</button></div>`).join('')}</div>`;
+  return`<div class="card"><b>📜 Certificates pending</b><div class="note">FDs open for over 3 weeks without a marked certificate. Collect from the branch and upload a photo or PDF.</div>${pend.map(o=>`<div class="row ev"><div><b>${esc(o.bank)}</b><div class="sub">${esc(o.cert||'no FD no')} · opened ${dstr(pd(o.start))}</div></div><button type="button" class="btn ghost" data-certgo="${esc(o.id)}" style="width:auto;padding:6px 12px">📜 Update</button></div>`).join('')}</div>`;
 }
 function anomalies(){
   const out=[];
@@ -1088,10 +1186,10 @@ preview();render();
 /* ---------- v6: Excel summary drawer (separate data store: fd-sum-v1) ---------- */
 const SDK='fd-sum-v1';let SD={fd:[],mat:[],holders:[]},SDH='';
 try{SD=JSON.parse(localStorage.getItem(SDK))||SD}catch(e){}
-const sdSave=()=>{try{localStorage.setItem(SDK,JSON.stringify(SD))}catch(e){}},sdMsg=t=>{$('#sdMsg').textContent=t};
+const sdSave=()=>{try{localStorage.setItem(SDK,JSON.stringify(SD))}catch(e){sdMsg('Storage is full — the imported summary was not saved.')}},sdMsg=t=>{$('#sdMsg').textContent=t};
 function sdOpen(v){$('#sd').classList.toggle('open',!!v);$('#sdBk').classList.toggle('open',!!v);$('#sd').setAttribute('aria-hidden',v?'false':'true');if(v){sdRender();$('#sdX').focus()}else $('#sdOpen').focus()}
 function sdDate(v){if(typeof v==='number')return normDate(v);const s=String(v==null?'':v).trim();let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');return s?normDate(s)||'':''}
-function sdRow(r){const m={};for(const k in r)m[k.toLowerCase().replace(/[^a-z]/g,'')]=r[k];const s=k=>String(m[k]==null?'':m[k]).trim(),d=parseFloat(m.duration)||0,u=s('durationunit')||'Months';
+function sdRow(r){const m=Object.create(null);for(const k in r){if(!Object.prototype.hasOwnProperty.call(r,k))continue;const kk=k.toLowerCase().replace(/[^a-z]/g,'');if(kk==='__proto__'||kk==='constructor'||kk==='prototype')continue;m[kk]=r[k]}const s=k=>String(m[k]==null?'':m[k]).trim(),d=parseFloat(m.duration)||0,u=s('durationunit')||'Months';
   return{id:s('id')||'x'+Math.random().toString(36).slice(2,10),holder:s('accountholder')||'—',bank:s('bank')||'—',amount:parseFloat(m.amount)||0,duration:d,unit:u,rate:parseFloat(m.rate)||0,start:sdDate(m.startdate),mat:sdDate(m.maturitydate),cert:s('certificatestatus')||'Not Obtained',notes:s('notes'),created:s('createdat'),fdNumber:s('fdnumber'),certificate:s('certificate'),updated:s('updatedat'),status:s('status'),matured:sdDate(m.matureddate)}}
 function sdModel(){
   const t0=day0(),f=z=>!SDH||z.holder===SDH,A=SD.fd.filter(z=>!/^(matured|closed|cancel)/i.test(z.status)&&f(z)),M=SD.mat.filter(f);
@@ -1120,7 +1218,7 @@ $('#sdOpen').onclick=()=>sdOpen(1);$('#sdX').onclick=$('#sdBk').onclick=()=>sdOp
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sd').classList.contains('open'))sdOpen(0)});
 $('#sdImp').onclick=()=>$('#sdFile').click();
 $('#sdFile').onchange=e=>{
-  const f=e.target.files[0];e.target.value='';if(!f)return;if(!window.XLSX)return sdMsg('Excel library did not load.');
+  const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>8*1024*1024)return sdMsg('That file is larger than 8 MB — split it or export a fresh backup.');if(!window.XLSX)return sdMsg('Excel library did not load. Reload the page (the library is bundled offline).');
   const rd=new FileReader();rd.onload=()=>{try{
     const wb=XLSX.read(rd.result,{type:'array'}),rows=n=>wb.Sheets[n]?XLSX.utils.sheet_to_json(wb.Sheets[n],{defval:''}):null,ok=z=>z.amount>0&&z.start;
     const fdR=rows('FD_Records')||XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}),fd=fdR.map(sdRow).filter(ok),mat=(rows('Matured_Records')||[]).map(sdRow).filter(ok);
@@ -1134,14 +1232,14 @@ $('#sdFile').onchange=e=>{
 async function sdDl(wb,name){const d=localStorage.getItem('fd-dirty');await saveFile(name,XLSX.write(wb,{type:'array',bookType:'xlsx'}));try{localStorage.setItem('fd-dirty',d||'0')}catch(e){}renderBk();sdMsg('Exported '+name)}
 $('#sdBkp').onclick=()=>{
   if(!SD.fd.length&&!SD.mat.length)return sdMsg('Nothing to export. Import a file first.');if(!window.XLSX)return sdMsg('Excel library did not load.');
-  const w=XLSX.utils.book_new(),ap=(n,r)=>XLSX.utils.book_append_sheet(w,r.length?XLSX.utils.json_to_sheet(r):XLSX.utils.aoa_to_sheet([[]]),n),ts=new Date().toISOString();
+  const w=XLSX.utils.book_new(),ap=(n,r)=>XLSX.utils.book_append_sheet(w,r.length?XLSX.utils.json_to_sheet(r.map(safeRow)):XLSX.utils.aoa_to_sheet([[]]),n),ts=new Date().toISOString();
   const rec=(z,mt)=>({id:z.id,accountHolder:z.holder,bank:z.bank,amount:z.amount,duration:z.duration,durationUnit:z.unit,rate:z.rate,startDate:z.start,maturityDate:z.mat,certificateStatus:z.cert,notes:z.notes,createdAt:z.created,...(mt?{maturedDate:z.matured,status:z.status||'Matured'}:{}),fdNumber:z.fdNumber,certificate:z.certificate,updatedAt:z.updated,...(mt?{}:{status:z.status})});
   ap('Metadata',[{version:'4.1',timestamp:ts,totalRecords:SD.fd.length,totalMaturedRecords:SD.mat.length,totalAccountHolders:SD.holders.length,totalTemplates:0,totalCalculations:0,totalComparisons:0}]);
   ap('FD_Records',SD.fd.map(z=>rec(z,0)));ap('Matured_Records',SD.mat.map(z=>rec(z,1)));ap('Account_Holders',SD.holders.map(h=>({name:h.name,enabled:h.enabled})));['Templates','Calculations','Comparisons'].forEach(n=>ap(n,[]));
   sdDl(w,'FD-Manager-Backup-'+ts.slice(0,19).replace(/:/g,'-')+'.xlsx')};
 $('#sdRep').onclick=()=>{
   if(!SD.fd.length&&!SD.mat.length)return sdMsg('Nothing to export. Import a file first.');if(!window.XLSX)return sdMsg('Excel library did not load.');
-  const m=sdModel(),w=XLSX.utils.book_new(),ap=(n,r)=>XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(r),n),n2=v=>+v.toFixed(2),gr=a=>a.map(x=>({Name:x.k,FDs:x.n,Principal:x.p,'Share %':n2(m.P?x.p/m.P*100:0),'Avg rate %':n2(x.r)}));
+  const m=sdModel(),w=XLSX.utils.book_new(),ap=(n,r)=>XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(r.map(safeRow)),n),n2=v=>+v.toFixed(2),gr=a=>a.map(x=>({Name:x.k,FDs:x.n,Principal:x.p,'Share %':n2(m.P?x.p/m.P*100:0),'Avg rate %':n2(x.r)}));
   ap('Overview',[{Metric:'Holder filter',Value:SDH||'All'},{Metric:'Active FDs',Value:m.A.length},{Metric:'Active principal',Value:m.P},{Metric:'Weighted avg rate %',Value:n2(m.r)},{Metric:'Est. annual interest (gross)',Value:n2(m.int)},{Metric:'Matured records',Value:m.M.length},{Metric:'Matured principal',Value:m.mp}]);
   ap('By Bank',gr(m.bank));ap('By Holder',gr(m.holder));ap('Certificate Status',gr(m.cert));
   ap('Active FDs',m.rows.map(z=>({Bank:z.bank,Holder:z.holder,Amount:z.amount,'Rate %':z.rate,Start:z.start,'Start (BS)':bst(z.start),Maturity:z.mat,'Maturity (BS)':bst(z.mat),'Days left':z.dl==null?'':z.dl,Certificate:z.cert,Notes:z.notes})));
@@ -1203,5 +1301,16 @@ window.claude={use:async()=>({save:async({filename,data})=>{
   await inv('plugin:fs|write_file',{path:path,contents:Array.from(u8)});
 }})};
 }
+</script>
+<script>
+/* Offline-first: cache the app shell, surface library/offline problems instead of failing silently. */
+if("serviceWorker" in navigator){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
+window.addEventListener("load",()=>{
+  const missing=[];
+  if(!window.jspdf||!window.jspdf.jsPDF)missing.push("PDF");
+  if(!window.XLSX)missing.push("Excel");
+  if(missing.length&&typeof window.ntoast==="function")window.ntoast("Offline cache incomplete — "+missing.join(" and ")+" export is unavailable. Reload once while online.","err",9000);
+});
+window.addEventListener("offline",()=>{if(typeof window.ntoast==="function")window.ntoast("You are offline. Your data stays on this device.",false,5000)});
 </script>
 </body></html>

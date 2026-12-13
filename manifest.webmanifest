@@ -1,0 +1,11 @@
+{
+  "name": "FD Manager Nepal",
+  "short_name": "FD Manager",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f3ee",
+  "theme_color": "#003893",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }
+  ]
+}
