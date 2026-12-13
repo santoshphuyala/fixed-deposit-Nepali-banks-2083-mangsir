@@ -1,0 +1,17 @@
+{
+  "name": "fd-manager-nepal",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Offline-first fixed deposit manager for Nepali banks, with Bikram Sambat scheduling, TDS and early-close calculations.",
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
